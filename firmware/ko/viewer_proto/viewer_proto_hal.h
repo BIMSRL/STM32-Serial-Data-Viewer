@@ -12,10 +12,12 @@
  *   3) 전송 방식을 고른다. 기본은 DMA 전송이다.
  *        - 차단(Blocking) 전송: -DVP_HAL_USE_DMA=0   (간단, 전송 중 CPU가 기다린다)
  *        - DMA 전송         : -DVP_HAL_USE_DMA=1   (기본, CPU 부담이 거의 없다)
- *   4) 한 번만 vp_hal_init(&hlog, &huart2)를 부르고, 이후 vp_* 함수를 쓴다.
+ *   4) 한 번만 vp_hal_init(&hlog, &huart2, NULL, 0)를 부르고, 이후 vp_* 함수를 쓴다.
  *
  * [DMA 사용 시 주의]
  *   - CubeMX에서 해당 UART의 TX에 DMA를 켜 둔다. (Normal 모드)
+ *   - NVIC에서 해당 UART의 global interrupt도 켠다. 끄면 HAL이 전송 완료를 처리하지
+ *     못해 첫 전송 이후의 줄이 모두 버려진다.
  *   - 보내는 동안 txbuf 내용을 바꾸면 안 된다. 이 모듈은 busy 함수로 전송 중임을
  *     확인하여 txbuf를 건드리지 않고 그 패킷을 포기(누락)한다.
  *   - Cortex-M7(STM32F7/H7)처럼 데이터 캐시가 있는 MCU는 txbuf를 캐시되지 않는

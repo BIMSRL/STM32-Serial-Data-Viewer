@@ -2,7 +2,7 @@
 title: STM32 시리얼 데이터 뷰어 개발 이력 (Revision History)
 author: Lee, JeongWhan
 date: 2026-12-08
-version: 3
+version: 4
 ---
 
 # STM32 시리얼 데이터 뷰어 개발 이력 (Revision History)
@@ -25,7 +25,7 @@ version: 3
 | 최신 뷰어 | `viewer/serial_data_viewer_M2_v12.html` (한/영 전환) |
 | 최신 연결 시험 페이지 | `viewer/serial_connection_test_v06.html` (한/영 전환) |
 | 개발 단계 | M1 완료. M2는 바이너리 파서까지 완료(스트림·프레임 패킷 수신, CRC, 누락 계수). **프레임(스펙트럼) 화면 표시는 미구현** |
-| STM32 전송 라이브러리 | `firmware/ko/viewer_proto/` 와 영문 주석판 `firmware/viewer_proto/` (C99 + HAL 포팅 계층, PC 시험 56개 통과) |
+| STM32 전송 라이브러리 | `firmware/ko/viewer_proto/` 와 영문 주석판 `firmware/viewer_proto/` (C99 + HAL 포팅 계층, PC 시험 61개 통과) |
 | 사용설명서 | [`protocol_user_guide.md`](protocol_user_guide.md) |
 | 부가 기능 | 채널별 개별 창의 좌측 채널 설정, Y축 라벨, 기록(Record)과 CSV 저장, 그래프 PNG 저장, 지난 구간 보기(Review) |
 | 구현 방식 | 외부 라이브러리 없는 단일 HTML 파일 (HTML5, CSS3, 순수 JavaScript) |
@@ -164,7 +164,7 @@ ECG, PPG는 심박 시각 $t_k$ 를 중심으로 한 가우시안의 합으로 �
 | `viewer_proto.c` | 패킷 생성 본체. 표준 C99, 하드웨어 무관, 리틀 엔디언 바이트 단위 쓰기, 표 기반 CRC, 자체 실수 변환(`printf` 미사용) |
 | `viewer_proto_hal.h` / `.c` | HAL UART 연결. DMA 또는 차단 전송 선택, 전송 중 판단은 `huart->gState` |
 | `viewer_proto_example.c` | 텍스트 3채널, 바이너리 스트림, 스펙트럼 프레임 예제 |
-| `viewer_proto_test.c` | PC 자체 시험(56개 확인) |
+| `viewer_proto_test.c` | PC 자체 시험(61개 확인) |
 
 설계 결정은 다음과 같다.
 
@@ -181,6 +181,14 @@ ECG, PPG는 심박 시각 $t_k$ 를 중심으로 한 가우시안의 합으로 �
 - C가 만든 텍스트, 스트림, 프레임을 뷰어 v11 파서에 넣어 값, fs, 채널 이름이 일치함을 확인
 - HAL 계층과 예제는 가짜 `main.h` 로 컴파일만 확인(DMA 0, 1)
 
+
+---
+
+## 5B. viewer_proto 1.0.1 (2026-12-08)
+
+- **헤더 전송 수정:** `vp_text_header()`가 `#names`와 `#fs`를 따로 보내, DMA 전송에서는 `#fs`가 `VP_ERR_BUSY`로 버려졌다. 두 줄을 `txbuf`에 함께 만들어 한 번에 보내도록 고쳤다. 인자 오류나 버퍼 부족이면 아무것도 보내지 않으며, `sent_packets`는 헤더를 1건으로 센다.
+- **안내 보강:** DMA 전송에는 UART global interrupt가 필요하다는 내용을 `viewer_proto_hal.h` 주석과 사용설명서(2.2절, 7.1절, 9절)에 추가하였다. `viewer_proto_hal.h`의 `vp_hal_init` 호출 예도 실제 인자에 맞게 고쳤다.
+- **시험:** 쓰기 직후 전송 중이 되는 모의 객체로 확인 항목 5개를 추가하였다(61개 통과). NUCLEO-F411RE HAL로 DMA 0, 1 컴파일을 확인하였다.
 
 ---
 
@@ -281,7 +289,7 @@ ECG, PPG는 심박 시각 $t_k$ 를 중심으로 한 가우시안의 합으로 �
 
 1. 이 문서와 [`detailed_spec.md`](detailed_spec.md) 를 먼저 읽는다.
 2. 최신 파일 `viewer/serial_data_viewer_M2_v12.html` 을 복사하여 `_v13` 으로 만들고 수정한다. 이전 버전은 `_old` 로 옮긴다. 펌웨어 쪽은 `firmware/viewer_proto/` 를 복사하여 수정한다.
-3. 수정 후에는 `window.__runSelfTest()` 로 22개 항목이 통과하는지, 콘솔 오류가 없는지 확인한다. 펌웨어 쪽은 `viewer_proto_test.c` 의 56개 항목을 PC에서 실행한다. 두 쪽을 함께 바꾸면 C가 만든 `.bin` 을 뷰어 파서에 넣어 일치를 확인한다.
+3. 수정 후에는 `window.__runSelfTest()` 로 22개 항목이 통과하는지, 콘솔 오류가 없는지 확인한다. 펌웨어 쪽은 `viewer_proto_test.c` 의 61개 항목을 PC에서 실행한다. 두 쪽을 함께 바꾸면 C가 만든 `.bin` 을 뷰어 파서에 넣어 일치를 확인한다.
 4. 수정 위치를 찾을 때는 코드의 구역 주석을 따른다. (1. 소스, 2. 파서(텍스트와 바이너리), 3. 시뮬레이터, 4. 스트립 패널, 5. 응용 프로그램(App))
 5. 새 문구는 한국어 "~습니다" 형식으로 쓰고 사전 `I18N_EN` 에 영문을 추가한다. 그래프 라벨은 영문으로, 전문 용어는 "한글(영문)" 으로 쓴다.
 6. 크레딧 문구 형식은 다음과 같다. "STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 vNN · 개발: JeongWhan Lee · KKU-BME · 2026-11" (v11부터 M2). 버전 번호는 제목, 부제, 크레딧, About 창, 코드 상수(`VERSION_TAG`)의 5곳에 있으므로 함께 바꾼다.

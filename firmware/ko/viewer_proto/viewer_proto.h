@@ -3,7 +3,7 @@
  * @file    viewer_proto.h
  * @brief   STM32 시리얼 데이터 뷰어(Serial Data Viewer) 전송 프로토콜 모듈
  * @author  JeongWhan Lee (KKU-BME)
- * @version 1.0.0  (2026-12)
+ * @version 1.0.1  (2026-12)
  ******************************************************************************
  *
  * ============================================================================
@@ -233,8 +233,8 @@ extern "C" {
 /* ------------------------------------------------------------------------ */
 #define VP_VERSION_MAJOR   1
 #define VP_VERSION_MINOR   0
-#define VP_VERSION_PATCH   0
-#define VP_VERSION_STRING  "1.0.0"
+#define VP_VERSION_PATCH   1
+#define VP_VERSION_STRING  "1.0.1"
 
 /* ------------------------------------------------------------------------ */
 /* 상수 (스펙 v0, 4장)                                                      */
@@ -373,7 +373,9 @@ vp_status_t vp_text_fs(vp_t *vp, uint32_t fs_hz);
 
 /**
  * @brief  헤더(#names 다음 #fs)를 보낸다. 연결 직후나 시작할 때 부른다.
- *         두 줄 중 하나라도 실패하면 그 오류를 돌려준다.
+ *         두 줄을 txbuf에 함께 만들어 한 번에 보낸다. 실패하면 아무것도 보내지 않는다.
+ *         DMA 전송에서 다른 줄을 보낸 직후에 부르면 VP_ERR_BUSY이므로,
+ *         이전 전송이 끝난 것(huart->gState == HAL_UART_STATE_READY)을 확인하고 부른다.
  */
 vp_status_t vp_text_header(vp_t *vp, const char *const *names, uint8_t nch, uint32_t fs_hz);
 

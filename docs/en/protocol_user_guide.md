@@ -2,7 +2,7 @@
 title: STM32 Serial Data Viewer - Transmission Protocol User Guide
 author: Lee, JeongWhan
 date: 2026-12-08
-version: 1.2
+version: 1.3
 ---
 
 # STM32 Serial Data Viewer - Transmission Protocol User Guide
@@ -53,7 +53,8 @@ Korean version: [`../ko/protocol_user_guide.md`](../ko/protocol_user_guide.md)
 1. Enable the UART you want to use (for example USART2, connected to the ST-LINK virtual COM port) in Asynchronous mode.
 2. Set the baud rate to 115200 or higher. Check the bandwidth with Equation (1) in section 4.
 3. To use DMA transmission, add DMA to the TX of that UART and set the mode to Normal.
-4. Generate the code.
+4. To use DMA transmission, enable the global interrupt of that UART in the NVIC (for example USART2 global interrupt).
+5. Generate the code. If you do not use DMA, define `VP_HAL_USE_DMA=0` (section 7).
 
 ### 2.3 Write the code
 
@@ -119,7 +120,7 @@ The viewer decides the kind of a line from its first character. A line ends with
 |---|---|
 | `vp_text_names(vp, names, nch)` | Sends the `#names,...` line. A name is ASCII 0x20-0x7E, with no comma, no leading or trailing blank and not empty. Otherwise `VP_ERR_FORMAT` is returned. |
 | `vp_text_fs(vp, fs_hz)` | Sends the `#fs,value` line. The range is 1-1000 Hz; outside it `VP_ERR_ARG` is returned. |
-| `vp_text_header(vp, names, nch, fs_hz)` | Sends the two lines above one after the other. |
+| `vp_text_header(vp, names, nch, fs_hz)` | Sends the two lines above in one write. On failure nothing is sent. |
 | `vp_text_sample_i16(vp, v, nch)` | Sends an `int16_t` array as one line. |
 | `vp_text_sample_i32(vp, v, nch)` | Sends an `int32_t` array as one line. |
 | `vp_text_sample_f32(vp, v, nch, decimals)` | Sends a `float` array with `decimals` (0-6) decimal places. |
@@ -310,6 +311,14 @@ Change the macros of `viewer_proto_hal.h` as compile options or at the top of th
 ### 7.1 Rules when using DMA
 
 - Whether a transmission is running is decided by `huart->gState != HAL_UART_STATE_READY`.
+- Always enable the global interrupt of the UART. After a DMA transfer the HAL returns `gState` to READY inside this interrupt, so without it every line after the first one is dropped.
+- Sending the next line or the header right after a line returns `VP_ERR_BUSY`. To send the header again between samples, call it after the previous transfer has ended.
+
+```c
+while (huart2.gState != HAL_UART_STATE_READY) { }   /* wait for the previous transfer */
+vp_text_header(&g_vp, names, 3, 500);
+```
+
 - While a transmission is running, `txbuf` is not touched and that packet is dropped. The library follows this rule.
 - On a Cortex-M7 (STM32F7, H7) the data cache must be cleaned before DMA (`SCB_CleanDCache_by_Addr`), or the buffer must be placed in a non-cacheable region.
 - The library is not thread-safe and cannot be called from an interrupt service routine (ISR). In an interrupt, put the value into a flag or a ring buffer and send it from the main loop.
@@ -321,7 +330,7 @@ Check the behavior of the library without an STM32.
 ```bash
 gcc -std=c99 -Wall -Wextra -Wpedantic -fsanitize=address,undefined \
     viewer_proto.c viewer_proto_test.c -lm -o vp_test
-./vp_test            # "ALL OK: 56/56 passed" means the library is fine.
+./vp_test            # "ALL OK: 61/61 passed" means the library is fine.
 ./vp_test out        # creates out_text.txt, out_stream.bin and out_frame.bin.
 ```
 
@@ -332,6 +341,7 @@ gcc -std=c99 -Wall -Wextra -Wpedantic -fsanitize=address,undefined \
 | Symptom | Cause | Action |
 |---|---|---|
 | Nothing appears in the viewer. | Baud rate mismatch or wrong port | Use the same baud rate on both sides and choose the ST-LINK port again. |
+| With DMA, only the first line arrives and then it stops. | The UART global interrupt is disabled. | Enable it in the CubeMX NVIC settings and regenerate the code. |
 | Characters look garbled. | Baud rate mismatch, or binary packets sent to M1 | Check the baud rate and send in the text method. |
 | The number of channels keeps changing. | The number of values differs from line to line | Always send the same number of values. |
 | `#fs` is ignored. | Above 1000 Hz | Use 1000 Hz or lower. |

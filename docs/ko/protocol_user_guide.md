@@ -2,7 +2,7 @@
 title: STM32 시리얼 데이터 뷰어 전송 프로토콜 사용설명서
 author: Lee, JeongWhan
 date: 2026-12-08
-version: 1.2
+version: 1.3
 ---
 
 # STM32 시리얼 데이터 뷰어 전송 프로토콜 사용설명서
@@ -49,7 +49,8 @@ version: 1.2
 1. 사용할 UART(예: ST-LINK 가상 COM 포트에 연결된 USART2)를 비동기 모드(Asynchronous)로 켠다.
 2. 전송 속도(Baud rate)를 115200 이상으로 정한다. 대역폭은 4절의 식으로 확인한다.
 3. DMA 전송을 쓰려면 해당 UART의 TX에 DMA를 추가하고 모드를 Normal로 둔다.
-4. 코드를 생성한다.
+4. DMA 전송을 쓰려면 NVIC에서 해당 UART의 global interrupt(예: USART2 global interrupt)를 켠다.
+5. 코드를 생성한다. DMA를 쓰지 않으면 `VP_HAL_USE_DMA=0`을 정의한다(7절).
 
 ### 2.3 코드 작성
 
@@ -111,7 +112,7 @@ void app_loop(int16_t ecg, int16_t ppg, int16_t acc)
 |---|---|
 | `vp_text_names(vp, names, nch)` | `#names,...` 줄을 보낸다. 이름은 ASCII 0x20~0x7E, 쉼표와 앞뒤 공백 금지, 빈 이름 금지이다. 어기면 `VP_ERR_FORMAT`이다. |
 | `vp_text_fs(vp, fs_hz)` | `#fs,값` 줄을 보낸다. 1~1000 Hz이고 밖이면 `VP_ERR_ARG`이다. |
-| `vp_text_header(vp, names, nch, fs_hz)` | 위 두 줄을 연달아 보낸다. |
+| `vp_text_header(vp, names, nch, fs_hz)` | 위 두 줄을 한 번의 전송으로 보낸다. 실패하면 아무것도 보내지 않는다. |
 | `vp_text_sample_i16(vp, v, nch)` | `int16_t` 배열을 한 줄로 보낸다. |
 | `vp_text_sample_i32(vp, v, nch)` | `int32_t` 배열을 한 줄로 보낸다. |
 | `vp_text_sample_f32(vp, v, nch, decimals)` | `float` 배열을 소수 `decimals`자리(0~6)로 보낸다. |
@@ -286,6 +287,14 @@ vp_send_frame(&g_vp, 0, fid, VP_KIND_MAG, VP_DT_FLOAT32, VP_XUNIT_HZ,
 ### 7.1 DMA 사용 시 규칙
 
 - 전송 중인지는 `huart->gState != HAL_UART_STATE_READY`로 판단한다.
+- UART global interrupt를 반드시 켠다. HAL은 DMA 전송 뒤 이 인터럽트에서 `gState`를 READY로 되돌리므로, 끄면 첫 전송 이후의 줄이 모두 버려진다.
+- 한 줄을 보낸 직후에 다음 줄이나 헤더를 보내면 `VP_ERR_BUSY`이다. 샘플 중간에 헤더를 다시 보낼 때는 이전 전송이 끝난 뒤에 부른다.
+
+```c
+while (huart2.gState != HAL_UART_STATE_READY) { }   /* 이전 전송 완료 대기 */
+vp_text_header(&g_vp, names, 3, 500);
+```
+
 - 전송 중에는 `txbuf`를 건드리지 않고 그 패킷을 버린다. 이 규칙은 라이브러리가 지킨다.
 - Cortex-M7(STM32F7, H7)은 데이터 캐시 때문에 DMA 전에 캐시를 비워야 한다(`SCB_CleanDCache_by_Addr`). 또는 버퍼를 비캐시 영역에 둔다.
 - 라이브러리는 스레드 안전(Thread-safe)하지 않고 인터럽트 서비스 루틴(ISR)에서 호출할 수 없다. 인터럽트에서는 플래그나 링 버퍼(Ring buffer)에 값을 넣고 메인 루프에서 보낸다.
@@ -297,7 +306,7 @@ STM32 없이 라이브러리 동작을 확인한다.
 ```bash
 gcc -std=c99 -Wall -Wextra -Wpedantic -fsanitize=address,undefined \
     viewer_proto.c viewer_proto_test.c -lm -o vp_test
-./vp_test            # "ALL OK: 56/56 passed"가 나오면 정상이다.
+./vp_test            # "ALL OK: 61/61 passed"가 나오면 정상이다.
 ./vp_test out        # out_text.txt, out_stream.bin, out_frame.bin을 만든다.
 ```
 
@@ -306,6 +315,7 @@ gcc -std=c99 -Wall -Wextra -Wpedantic -fsanitize=address,undefined \
 | 증상 | 원인 | 조치 |
 |---|---|---|
 | 뷰어에 아무것도 안 나온다. | 보레이트 불일치, 포트 선택 오류 | 양쪽 보레이트를 같게 하고 ST-LINK 포트를 다시 선택한다. |
+| DMA 전송에서 첫 줄만 들어오고 멈춘다. | UART global interrupt가 꺼져 있다. | CubeMX의 NVIC에서 켜고 코드를 다시 생성한다. |
 | 글자가 깨져 보인다. | 보레이트 불일치 또는 바이너리 패킷을 M1에 전송 | 보레이트를 확인하고 텍스트 방식으로 보낸다. |
 | 채널 수가 계속 바뀐다. | 줄마다 값의 개수가 다름 | 항상 같은 개수의 값을 보낸다. |
 | `#fs`가 무시된다. | 1000 Hz 초과 | 1000 Hz 이하로 한다. |

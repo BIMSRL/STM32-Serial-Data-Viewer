@@ -2,7 +2,7 @@
 title: STM32 Serial Data Viewer - Revision History
 author: Lee, JeongWhan
 date: 2026-12-08
-version: 3
+version: 4
 ---
 
 # STM32 Serial Data Viewer - Revision History
@@ -26,7 +26,7 @@ version: 3
 | Latest viewer | `viewer/serial_data_viewer_M2_v12.html` |
 | Latest connection test page | `viewer/serial_connection_test_v06.html` |
 | Development stage | M1 complete. M2 complete up to the binary parser (stream and frame packet reception, CRC, loss counting). **Frame (spectrum) display is not implemented.** |
-| STM32 transmission library | `firmware/viewer_proto/` (C99 + HAL porting layer, 56 PC tests pass). Korean-comment version in `firmware/ko/viewer_proto/` |
+| STM32 transmission library | `firmware/viewer_proto/` (C99 + HAL porting layer, 61 PC tests pass). Korean-comment version in `firmware/ko/viewer_proto/` |
 | User guide | [`protocol_user_guide.md`](protocol_user_guide.md) |
 | Additional functions | Channel settings in the left column of each separate lane, y-axis label, Record and CSV saving, PNG saving of graphs, Review of past intervals |
 | Language | **Korean/English toggle** inside the single HTML file (v12) |
@@ -165,7 +165,7 @@ ECG and PPG are approximated by a sum of Gaussians centered at the heartbeat tim
 | `viewer_proto.c` | Packet builder. Standard C99, hardware independent, little-endian byte-wise writing, table-driven CRC, own floating-point conversion (no `printf`) |
 | `viewer_proto_hal.h` / `.c` | HAL UART glue. Selectable DMA or blocking transmission; busy state decided by `huart->gState` |
 | `viewer_proto_example.c` | Examples: text 3 channels, binary stream, spectrum frame |
-| `viewer_proto_test.c` | PC self-test (56 checks) |
+| `viewer_proto_test.c` | PC self-test (61 checks) |
 
 Design decisions:
 
@@ -182,6 +182,14 @@ Test results:
 - Text, stream and frame data produced by the C code were fed to the viewer v11 parser; values, fs and channel names agree.
 - The HAL layer and the examples were only checked to compile with a fake `main.h` (DMA 0 and 1).
 
+
+---
+
+## 5B. viewer_proto 1.0.1 (2026-12-08)
+
+- **Header fix:** `vp_text_header()` wrote `#names` and `#fs` separately, so with DMA transmission `#fs` was dropped with `VP_ERR_BUSY`. Both lines are now built in `txbuf` and sent in one write. On an argument error or a small buffer nothing is sent, and `sent_packets` counts the header as one.
+- **Guidance:** the `viewer_proto_hal.h` comments and the user guide (sections 2.2, 7.1, 9) now state that DMA transmission needs the UART global interrupt. The `vp_hal_init` call shown in `viewer_proto_hal.h` was corrected to match its arguments.
+- **Tests:** 5 checks added using a mock that becomes busy right after a write (61 pass). Compiled with the NUCLEO-F411RE HAL for DMA 0 and 1.
 
 ---
 
@@ -319,7 +327,7 @@ This section records the work done to publish the folder on GitHub.
 
 1. Read this document and [`detailed_spec.md`](detailed_spec.md) first.
 2. Copy the latest file `viewer/serial_data_viewer_M2_v12.html` to `_v13` and edit it. For the firmware, copy `firmware/viewer_proto/` and edit it.
-3. After editing, run `window.__runSelfTest()` and check that all 22 items pass and that there are no console errors. For the firmware, run the 56 items of `viewer_proto_test.c` on a PC. If both sides are changed, feed the `.bin` files made by the C code to the viewer parser and check that they agree.
+3. After editing, run `window.__runSelfTest()` and check that all 22 items pass and that there are no console errors. For the firmware, run the 61 items of `viewer_proto_test.c` on a PC. If both sides are changed, feed the `.bin` files made by the C code to the viewer parser and check that they agree.
 4. To find the place to edit, follow the section comments of the code (1. Source, 2. Parser (text and binary), 3. Simulator, 4. Strip panel, 5. Application (App)).
 5. New screen texts are written in Korean first and added to the dictionary `I18N_EN` with their English translation. Labels on graphs are in English.
 6. The version number appears in five places (title, subtitle, credit, About window and the code constant `VERSION_TAG`); change them together.

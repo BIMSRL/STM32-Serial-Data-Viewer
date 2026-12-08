@@ -13,10 +13,12 @@
  *   3) Choose the transmit method. DMA is the default.
  *        - Blocking transmit: -DVP_HAL_USE_DMA=0   (simple; the CPU waits during transmission)
  *        - DMA transmit     : -DVP_HAL_USE_DMA=1   (default; almost no CPU load)
- *   4) Call vp_hal_init(&hlog, &huart2) once, then use the vp_* functions.
+ *   4) Call vp_hal_init(&hlog, &huart2, NULL, 0) once, then use the vp_* functions.
  *
  * [Notes for DMA]
  *   - Enable DMA for the TX of that UART in CubeMX (Normal mode).
+ *   - Also enable the global interrupt of that UART in the NVIC. Without it the HAL never
+ *     finishes the transfer and every line after the first one is dropped.
  *   - txbuf must not be modified while a transmission is running. This module checks
  *     the busy function and, if a transmission is in progress, leaves txbuf untouched
  *     and gives up (drops) that packet.

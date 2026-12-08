@@ -448,15 +448,12 @@ static vp_status_t text_sample_check(vp_t *vp, const void *v, uint8_t nch)
     return pre_send(vp);
 }
 
-vp_status_t vp_text_names(vp_t *vp, const char *const *names, uint8_t nch)
+/* 채널 이름 점검 */
+static vp_status_t names_check(const char *const *names, uint8_t nch)
 {
-    vp_status_t st;
-    line_t L;
     uint8_t i;
     const char *s;
     size_t k, slen;
-
-    if (vp == NULL || names == NULL || nch < 1u || nch > VP_MAX_CH) return VP_ERR_ARG;
 
     /* 이름 점검: ASCII 0x20~0x7E, ',' 금지, 앞뒤 공백 금지, 빈 이름 금지 */
     for (i = 0; i < nch; i++) {
@@ -469,13 +466,31 @@ vp_status_t vp_text_names(vp_t *vp, const char *const *names, uint8_t nch)
             if (c < 0x20u || c > 0x7Eu || c == (unsigned char)',') return VP_ERR_FORMAT;
         }
     }
+    return VP_OK;
+}
+
+/* "#names,..." 줄의 내용을 쓴다. ("\n" 제외) */
+static void line_put_names(line_t *L, const char *const *names, uint8_t nch)
+{
+    uint8_t i;
+    line_puts(L, "#names");
+    for (i = 0; i < nch; i++) { line_putc(L, ','); line_puts(L, names[i]); }
+}
+
+vp_status_t vp_text_names(vp_t *vp, const char *const *names, uint8_t nch)
+{
+    vp_status_t st;
+    line_t L;
+
+    if (vp == NULL || names == NULL || nch < 1u || nch > VP_MAX_CH) return VP_ERR_ARG;
+    st = names_check(names, nch);
+    if (st != VP_OK) return st;
 
     st = pre_send(vp);
     if (st != VP_OK) return st;
 
     line_init(&L, vp);
-    line_puts(&L, "#names");
-    for (i = 0; i < nch; i++) { line_putc(&L, ','); line_puts(&L, names[i]); }
+    line_put_names(&L, names, nch);
     return line_send(vp, &L);
 }
 
@@ -496,9 +511,27 @@ vp_status_t vp_text_fs(vp_t *vp, uint32_t fs_hz)
 
 vp_status_t vp_text_header(vp_t *vp, const char *const *names, uint8_t nch, uint32_t fs_hz)
 {
-    vp_status_t st = vp_text_names(vp, names, nch);
+    vp_status_t st;
+    line_t L;
+
+    if (vp == NULL || names == NULL || nch < 1u || nch > VP_MAX_CH) return VP_ERR_ARG;
+    if (fs_hz < 1u || fs_hz > VP_FS_MAX_HZ) return VP_ERR_ARG;
+    st = names_check(names, nch);
     if (st != VP_OK) return st;
-    return vp_text_fs(vp, fs_hz);
+
+    st = pre_send(vp);
+    if (st != VP_OK) return st;
+
+    /* 두 줄을 한 번에 보낸다. 나누어 보내면 DMA 전송에서는 첫 줄이 나가는 동안
+     * 둘째 줄이 VP_ERR_BUSY로 버려진다. */
+    line_init(&L, vp);
+    line_put_names(&L, names, nch);
+    /* VP_TEXT_MAX_LINE은 줄마다의 한계이므로, 둘째 줄은 txbuf 안에서 이어 쓴다. */
+    L.limit = (vp->txcap > 1u) ? (vp->txcap - 1u) : 0u;
+    line_putc(&L, '\n');
+    line_puts(&L, "#fs,");
+    line_put_u32(&L, fs_hz);
+    return line_send(vp, &L);
 }
 
 vp_status_t vp_text_sample_i32(vp_t *vp, const int32_t *v, uint8_t nch)

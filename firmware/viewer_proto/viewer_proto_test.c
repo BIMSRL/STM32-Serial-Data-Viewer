@@ -29,6 +29,7 @@ static int fake_write(void *u, const uint8_t *d, size_t n)
     return 0;
 }
 static int fake_busy(void *u) { (void)u; return g_busy; }
+static int fake_write_dma(void *u, const uint8_t *d, size_t n) { g_busy = 1; return fake_write(u, d, n); }
 
 static void write_file(const char *path, const uint8_t *d, size_t n)
 {
@@ -80,6 +81,25 @@ int main(int argc, char **argv)
         CHECK(vp_text_names(&vp, bad3, 1) == VP_ERR_FORMAT);
         CHECK(vp_text_fs(&vp, 1001) == VP_ERR_ARG);
         CHECK(vp_text_fs(&vp, 0) == VP_ERR_ARG);
+    }
+
+    /* 3-1) header: both lines must go out even if the UART is busy right after a write (DMA) */
+    {
+        const char *names[3] = { "ECG", "PPG", "ACC" };
+        const char *want = "#names,ECG,PPG,ACC\n#fs,500\n";
+        uint8_t small[22];
+        vp_t v3;
+        vp_init(&v3, txbuf, sizeof txbuf, fake_write_dma, fake_busy, NULL);
+        g_caplen = 0; g_busy = 0;
+        CHECK(vp_text_header(&v3, names, 3, 500) == VP_OK);
+        CHECK(g_caplen == strlen(want) && memcmp(g_cap, want, g_caplen) == 0);
+        CHECK(v3.dropped == 0);
+        /* nothing is sent when an argument is wrong or the buffer is too small */
+        g_caplen = 0; g_busy = 0;
+        CHECK(vp_text_header(&v3, names, 3, 1001) == VP_ERR_ARG && g_caplen == 0);
+        vp_init(&v3, small, sizeof small, fake_write, NULL, NULL);
+        CHECK(vp_text_header(&v3, names, 3, 500) == VP_ERR_TOO_BIG && g_caplen == 0);
+        g_busy = 0;
     }
 
     /* 4) Binary stream */

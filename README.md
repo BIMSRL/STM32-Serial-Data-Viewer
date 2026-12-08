@@ -66,7 +66,7 @@ Details, bandwidth calculation, binary packets and troubleshooting: [`docs/en/pr
 cd firmware/viewer_proto
 gcc -std=c99 -Wall -Wextra -Wpedantic -fsanitize=address,undefined \
     viewer_proto.c viewer_proto_test.c -lm -o vp_test
-./vp_test            # expect: ALL OK: 56/56 passed
+./vp_test            # expect: ALL OK: 61/61 passed
 ```
 
 ## Protocol at a glance

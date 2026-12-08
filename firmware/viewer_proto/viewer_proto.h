@@ -3,7 +3,7 @@
  * @file    viewer_proto.h
  * @brief   Transmit protocol module for the STM32 Serial Data Viewer
  * @author  JeongWhan Lee (KKU-BME)
- * @version 1.0.0  (2026-12)
+ * @version 1.0.1  (2026-12)
  ******************************************************************************
  *
  * ============================================================================
@@ -252,8 +252,8 @@ extern "C" {
 /* ------------------------------------------------------------------------ */
 #define VP_VERSION_MAJOR   1
 #define VP_VERSION_MINOR   0
-#define VP_VERSION_PATCH   0
-#define VP_VERSION_STRING  "1.0.0"
+#define VP_VERSION_PATCH   1
+#define VP_VERSION_STRING  "1.0.1"
 
 /* ------------------------------------------------------------------------ */
 /* Constants (specification v0, chapter 4)                                  */
@@ -392,7 +392,9 @@ vp_status_t vp_text_fs(vp_t *vp, uint32_t fs_hz);
 
 /**
  * @brief  Send the header (#names, then #fs). Call it right after connecting or at start-up.
- *         If either of the two lines fails, that error is returned.
+ *         Both lines are built in txbuf and sent in one write. On failure nothing is sent.
+ *         With DMA, a call right after another line returns VP_ERR_BUSY, so check that the
+ *         previous transfer has ended (huart->gState == HAL_UART_STATE_READY) first.
  */
 vp_status_t vp_text_header(vp_t *vp, const char *const *names, uint8_t nch, uint32_t fs_hz);
 

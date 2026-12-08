@@ -66,7 +66,7 @@ STM32 마이크로컨트롤러가 시리얼(UART)로 보내는 신호를 그래�
 cd firmware/ko/viewer_proto
 gcc -std=c99 -Wall -Wextra -Wpedantic -fsanitize=address,undefined \
     viewer_proto.c viewer_proto_test.c -lm -o vp_test
-./vp_test            # "ALL OK: 56/56 passed"가 나오면 정상이다.
+./vp_test            # "ALL OK: 61/61 passed"가 나오면 정상이다.
 ```
 
 ## 프로토콜 요약

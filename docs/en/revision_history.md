@@ -2,7 +2,7 @@
 title: STM32 Serial Data Viewer - Revision History
 author: Lee, JeongWhan
 date: 2026-12-08
-version: 4
+version: 5
 ---
 
 # STM32 Serial Data Viewer - Revision History
@@ -23,15 +23,15 @@ version: 4
 
 | Item | Content |
 |:---|:---|
-| Latest viewer | `viewer/serial_data_viewer_M2_v14.html` |
+| Latest viewer | `viewer/serial_data_viewer_M2_v15.html` |
 | Latest connection test page | `viewer/serial_connection_test_v06.html` |
-| Development stage | M1 complete. M2 complete up to the binary parser (stream and frame packet reception, CRC, loss counting). **Frame (spectrum) display is not implemented.** |
+| Development stage | M1 complete. M2 complete: binary parser (stream and frame packet reception, CRC, loss counting) and the **frame view panel (v15)** |
 | STM32 transmission library | `firmware/viewer_proto/` (C99 + HAL porting layer, 61 PC tests pass). Korean-comment version in `firmware/ko/viewer_proto/` |
 | User guide | [`protocol_user_guide.md`](protocol_user_guide.md) |
 | Additional functions | Channel settings in the left column of each separate lane, y-axis label, Record and CSV saving, PNG saving of graphs, Review of past intervals |
 | Language | **Korean/English toggle** inside the single HTML file (v14) |
 | Implementation | Single HTML file without external libraries (HTML5, CSS3, plain JavaScript) |
-| Automatic test | All 27 items of the built-in self-test pass (13 for M1 + 9 binary tests for M2 + 3 ADC conversion tests + 2 serial tests) |
+| Automatic test | All 30 items of the built-in self-test pass (13 for M1 + 9 binary tests for M2 + 3 ADC conversion tests + 2 serial tests + 3 frame view tests) |
 | Test on real hardware | Confirmed working on a real STM32 board by the author (2026-12-08). |
 
 > The functions of the two pages are not synchronized completely. The connection test page (v06) has the About window, the fixed-width counters and the language toggle; changes of viewer v06 and later do not apply to it.
@@ -45,7 +45,7 @@ STM32-Serial-Data-Viewer/
 ├── README.md, README_ko.md
 ├── LICENSE
 ├── viewer/
-│   ├── serial_data_viewer_M2_v14.html      # latest viewer (text + binary parser, KO/EN)
+│   ├── serial_data_viewer_M2_v15.html      # latest viewer (text + binary parser, frame view, KO/EN)
 │   └── serial_connection_test_v06.html     # Web Serial connection test page (KO/EN)
 ├── firmware/
 │   ├── viewer_proto/                       # STM32 transmission library, English comments
@@ -78,7 +78,8 @@ STM32-Serial-Data-Viewer/
 | v11 (M2) | Binary parser: `A5 5A` packets at the start of a line (stream and frame), CRC-16 check, counting of SEQ and FID losses, recovery after an error, mixed reception with text. Interpretation of `@F` lines. Packets, CRC errors and losses added to the status bar. 9 self-tests added |
 | v12 (M2) | Korean/English toggle (see section 6). Same functions as v11. 22/22 self-tests pass in both languages. |
 | v13 (M2) | **ADC to voltage conversion**: toolbar group with resolution, Vref, gain and unit sets scale, offset and unit of all channels (scale = Vref/(2^N-1)/G); default unit renamed from `counts` to **LSB**; fixed y range set to 0..Vref/G; "Saved values" selector (raw LSB or converted) for the CSV recording, units added to column names; 3 new self-tests (25/25 in both languages). See section 5.3. |
-| **v14 (M2)** | **Toolbar regrouped into cards** (Simulator, Serial, Display, ADC to Voltage, Record) with the title row holding the language and About buttons; **connected port display** (USB VID:PID, vendor name, baud) and automatic disconnect on unplugging; **command sending** over serial (Enter or [Send], line end LF/CR+LF/CR/none, history with the Up/Down keys, `TX>` log). 2 new self-tests (27/27 in both languages). See section 5.4. |
+| v14 (M2) | **Toolbar regrouped into cards** (Simulator, Serial, Display, ADC to Voltage, Record) with the title row holding the language and About buttons; **connected port display** (USB VID:PID, vendor name, baud) and automatic disconnect on unplugging; **command sending** over serial (Enter or [Send], line end LF/CR+LF/CR/none, history with the Up/Down keys, `TX>` log). 2 new self-tests (27/27 in both languages). See section 5.4. |
+| **v15 (M2)** | **Frame view panel**: draws binary frames and `@F` lines. Latest curve per source and kind, one lane per kind and x unit, Hold, Clear frames, PNG saving. The panel appears at the top of the panel list when the first frame arrives. 3 new self-tests (30/30 in both languages). See section 5.5. |
 
 > The version boundaries of v01-v03 were reconstructed from the order of the requests and may not be exact. From v04 on they match the files.
 
@@ -107,7 +108,7 @@ STM32-Serial-Data-Viewer/
 
 ---
 
-## 5. Current Design Summary (viewer v14)
+## 5. Current Design Summary (viewer v15)
 
 ### 5.1 Components
 
@@ -222,7 +223,21 @@ Test results:
 | Command | One `TextEncoder` encoding with a selectable line end; writes are serialized through a promise chain so that quick sends keep their order; a `TX>` log line per send. |
 | Tests | T26 (line ends) and T27 (port label). The actual transmission was checked with a mock serial port (`navigator.serial`) in a headless browser. |
 
-> Not yet confirmed on a real board: a command sent to an STM32 and its reply. The transmission path itself passed the mock test.
+> On 2026-12-08 a NUCLEO-F411RE switched its firmware to scope (frame) mode on the command `s` sent from the command box.
+
+### 5.5 Frame view (v15)
+
+**Table 5C.** Design decisions
+
+| Item | Decision |
+|:---|:---|
+| Position | One fixed panel at the top of the panel list. It stays hidden until the first frame arrives, so the screen of stream-only users does not change. |
+| Storage | The latest frame per `kind\|src`. Frames are not grouped by waiting for a full FID, so curves of the same FID arriving one after another do not flicker. |
+| Lanes | `frameGroups()` splits the lanes by kind and x unit and computes the x and y ranges. Each lane has its own x axis. |
+| Drawing | If the points are not more than the pixels, the points are joined; otherwise the minimum and maximum of each pixel column are joined (same method as the strip panel). |
+| Hold | While Hold in the panel or [Pause] in the toolbar is on, the view does not change. [Clear data] and a new connection also clear the frames. |
+| Tests | T28 (lane grouping and ranges), T29 (latest frame per source, Hold), T30 (a curve is drawn on the canvas). Scope-mode bytes made by the C library were fed in 37-byte pieces: 0 errors, 0 lost, 3 curves. |
+
 
 ## 6. Release for GitHub (2026-12-08): Bilingual Version
 
@@ -304,7 +319,8 @@ This section records the work done to publish the folder on GitHub.
 
 | Item | Result |
 |:---|:---:|
-| Built-in self-test, 27 items (M1 13 + M2 9 + ADC conversion 3), in both Korean and English | Pass |
+| Built-in self-test, 30 items (M1 13 + M2 9 + ADC conversion 3 + serial 2 + frame view 3), in both Korean and English | Pass |
+| Frame view: scope-mode bytes made by the C library (header, samples, log, 6 int16 frames) fed in 37-byte pieces | Pass |
 | Binary: stream packets (fragments of 1, 7 and 1000 bytes), mixing with text, 3 lost SEQ counted, recovery after a CRC error, recovery of text after noise bytes, frame packets and `@F` lines | Pass |
 | Receiving the same `#names` again keeps the version number; different names are applied | Pass |
 | Two simulator presets running, error line insertion | Pass |
@@ -331,7 +347,7 @@ This section records the work done to publish the folder on GitHub.
 - **Near the recording limit:** long recordings that reach the limit (28.8 million values) and saving a CSV of that size were not tested. A CSV is text and near the limit it becomes hundreds of MB and uses much browser memory. Saving in parts of a few hours is safer.
 - **Pause text:** the text "PAUSED (reception continues)" at the upper right of a paused screen is the same even if the input has already ended.
 - **Toolbar height:** the toolbar grows to three lines and the Review line and takes much of the upper screen.
-- **Frame display:** `@F` lines and binary frames are only received, validated and counted; only the last one is stored in `app.lastFrame`. Spectrum display is not implemented.
+- **Frame view:** only the latest frame of each source (SRC) and kind is drawn. The curve of a source that stopped sending stays until [Clear frames] is pressed. There is no frame history or cursor measurement.
 - **Gaps of lost binary packets:** the gap is not filled in the time axis, so the time of the waveform after it is shifted.
 - **Several sources:** even if the binary packets have several SRC, only the first SRC is displayed.
 - **Buffer overwrite while paused:** if reception continues while paused, the interval being viewed can be overwritten, and the position is then corrected automatically to the oldest point.
@@ -342,7 +358,7 @@ This section records the work done to publish the folder on GitHub.
 
 ## 10. Candidates for Future Work
 
-1. **Frame panel:** add a panel that draws received frames (time waveform, FFT spectrum). (The remaining part of M2)
+1. **Frame view improvements:** cursor measurement, frame history, names for SRC (linked to channel names)
 2. **Binary mode of the simulator:** an option to reproduce the binary path and loss situations without a board.
 3. **Handling of lost intervals:** consider filling the time axis with gaps (NaN) when SEQ skips.
 4. **Replay of a recorded file:** load a saved CSV again and show it with the same parser and panels. (An input item of the specification)
@@ -357,8 +373,8 @@ This section records the work done to publish the folder on GitHub.
 ## 11. How to Resume the Work
 
 1. Read this document and [`detailed_spec.md`](detailed_spec.md) first.
-2. Copy the latest file `viewer/serial_data_viewer_M2_v14.html` to `_v15` and edit it. For the firmware, copy `firmware/viewer_proto/` and edit it.
-3. After editing, run `window.__runSelfTest()` and check that all 27 items pass and that there are no console errors. For the firmware, run the 61 items of `viewer_proto_test.c` on a PC. If both sides are changed, feed the `.bin` files made by the C code to the viewer parser and check that they agree.
+2. Copy the latest file `viewer/serial_data_viewer_M2_v15.html` to `_v16` and edit it. For the firmware, copy `firmware/viewer_proto/` and edit it.
+3. After editing, run `window.__runSelfTest()` and check that all 30 items pass and that there are no console errors. For the firmware, run the 61 items of `viewer_proto_test.c` on a PC. If both sides are changed, feed the `.bin` files made by the C code to the viewer parser and check that they agree.
 4. To find the place to edit, follow the section comments of the code (1. Source, 2. Parser (text and binary), 3. Simulator, 4. Strip panel, 5. Application (App)).
 5. New screen texts are written in Korean first and added to the dictionary `I18N_EN` with their English translation. Labels on graphs are in English.
 6. The version number appears in five places (title, subtitle, credit, About window and the code constant `VERSION_TAG`); change them together.

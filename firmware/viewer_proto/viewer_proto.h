@@ -40,9 +40,7 @@
  *  | Text      | For beginners. Can be sent with printf.    | M1 and later     |
  *  |           | Human readable. Large amount of data.      |                  |
  *  | Binary    | High-speed streams, frames (time waveform, | Stream: M2 v11+  |
- *  |           | spectrum). Errors are detected by CRC.     | Frame: received  |
- *  |           |                                            | and validated;   |
- *  |           |                                            | display planned  |
+ *  |           | spectrum). Errors are detected by CRC.     | Frame: M2 v15+   |
  *  +-----------+--------------------------------------------+------------------+
  *
  *  Note: Text and binary may be mixed on one port. (See the auto-detection rule
@@ -68,7 +66,7 @@
  *   #                 Meta info    #names,ECG,PPG,AX      channel names
  *                                  #fs,500                sampling rate [Hz]
  *   @F,               Frame        @F,src,fid,kind,xunit,x0,dx,n,v0,v1,...
- *                                  (received and validated; display planned)
+ *                                  (drawn in the frame view since viewer v15)
  *   anything else     Log line     boot ok   (shown in the viewer's log console)
  *
  *  Order of transmission (important)

@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <!--
-  @file    serial_data_viewer_M2_v14.html
-  @brief   STM32 시리얼 데이터 뷰어(Serial Data Viewer): 텍스트/바이너리 파서, 스트립 패널, 기록
+  @file    serial_data_viewer_M2_v15.html
+  @brief   STM32 시리얼 데이터 뷰어(Serial Data Viewer): 텍스트/바이너리 파서, 스트립 패널, 프레임 보기, 기록
   @author  JeongWhan Lee (KKU-BME)
-  @version M2 v14  (2026-12)
+  @version M2 v15  (2026-12)
 -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>STM32 시리얼 데이터 뷰어 M2 (v14)</title>
+<title>STM32 시리얼 데이터 뷰어 M2 (v15)</title>
 <style>
   /* 흰 배경, 절제된 색상 */
   * { box-sizing: border-box; }
@@ -47,6 +47,8 @@
   .phead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 5px 8px; background: #f6f7f9; border-bottom: 1px solid #dde0e5; font-size: 12.5px; }
   .phead label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .phead .sp { flex: 1; }
+  .phead .ptitle { font-weight: bold; color: #3d4a5c; }
+  .panel.frame .cvwrap { height: 360px; }
   .cvwrap { position: relative; display: flex; height: 320px; min-height: 150px; resize: vertical; overflow: hidden; background: #fff; }
   .cvbox { position: relative; flex: 1 1 auto; min-width: 0; }
   .cvbox canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
@@ -130,7 +132,7 @@
 
 <header id="bar">
   <div class="titlerow">
-    <div class="titleline">STM32 시리얼 데이터 뷰어 <small>M2 · v14 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)</small></div>
+    <div class="titleline">STM32 시리얼 데이터 뷰어 <small>M2 · v15 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel) + 프레임 보기(Frame view)</small></div>
     <div class="tools">
       <button id="btnLang" title="Switch to English (영어로 전환)">English</button>
       <button id="btnAbout">About</button>
@@ -236,7 +238,7 @@
       <tr><td>연속 샘플(Sample)</td><td>채널 값을 쉼표로 구분한 한 줄</td><td><code>1234,2048,-12</code></td></tr>
       <tr><td>채널 이름</td><td><code>#names,이름1,이름2,...</code> (영문 권장)</td><td><code>#names,ECG,PPG,AX</code></td></tr>
       <tr><td>표본화율</td><td><code>#fs,값</code> [Hz] (최대 1000 Hz)</td><td><code>#fs,500</code></td></tr>
-      <tr><td>프레임(Frame)</td><td><code>@F,소스,번호,종류,x단위,x0,dx,N,값...</code> 줄을 수신·검사합니다 (화면 표시는 다음 단계)</td><td><code>@F,1,7,1,2,0,0.488,3,0.1,0.8,0.2</code></td></tr>
+      <tr><td>프레임(Frame)</td><td><code>@F,소스,번호,종류,x단위,x0,dx,N,값...</code> 줄을 받아 프레임 보기(Frame view) 패널에 그립니다. 바이너리 프레임 패킷도 같습니다</td><td><code>@F,1,7,1,2,0,0.488,3,0.1,0.8,0.2</code></td></tr>
       <tr><td>바이너리 패킷</td><td>줄 시작에서 <code>A5 5A</code>로 시작하는 스트림/프레임 패킷(CRC16, 순번 SEQ 누락 계수). 텍스트 줄과 섞어 보낼 수 있습니다</td><td>STM32 <code>vp_send_stream()</code></td></tr>
       <tr><td>그 밖의 줄</td><td>로그 콘솔에 표시합니다</td><td><code>boot ok</code></td></tr>
     </table>
@@ -246,7 +248,7 @@
       <tr><td>Sample line</td><td>One line of comma-separated channel values</td><td><code>1234,2048,-12</code></td></tr>
       <tr><td>Channel names</td><td><code>#names,name1,name2,...</code> (ASCII recommended)</td><td><code>#names,ECG,PPG,AX</code></td></tr>
       <tr><td>Sampling rate</td><td><code>#fs,value</code> [Hz] (max 1000 Hz)</td><td><code>#fs,500</code></td></tr>
-      <tr><td>Frame</td><td><code>@F,src,id,kind,xunit,x0,dx,N,values...</code> lines are received and validated (on-screen display comes in a later step)</td><td><code>@F,1,7,1,2,0,0.488,3,0.1,0.8,0.2</code></td></tr>
+      <tr><td>Frame</td><td><code>@F,src,id,kind,xunit,x0,dx,N,values...</code> lines are drawn in the Frame view panel. Binary frame packets are drawn the same way</td><td><code>@F,1,7,1,2,0,0.488,3,0.1,0.8,0.2</code></td></tr>
       <tr><td>Binary packet</td><td>Stream/frame packets starting with <code>A5 5A</code> at the start of a line (CRC16, lost SEQ counting). They may be mixed with text lines</td><td>STM32 <code>vp_send_stream()</code></td></tr>
       <tr><td>Any other line</td><td>Shown in the log console</td><td><code>boot ok</code></td></tr>
     </table>
@@ -277,13 +279,13 @@
 </footer>
 
 <footer id="credit">
-  STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v14 · 개발: JeongWhan Lee · KKU-BME · 2026-11
+  STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v15 · 개발: JeongWhan Lee · KKU-BME · 2026-11
 </footer>
 
 <script>
 /**
- * @file    serial_data_viewer_M2_v14.html
- * @brief   STM32 시리얼 데이터 뷰어(Serial Data Viewer): 텍스트/바이너리 파서, 스트립 패널, 기록 (스크립트)
+ * @file    serial_data_viewer_M2_v15.html
+ * @brief   STM32 시리얼 데이터 뷰어(Serial Data Viewer): 텍스트/바이너리 파서, 스트립 패널, 프레임 보기, 기록 (스크립트)
  * @author  JeongWhan Lee (KKU-BME)
  */
 "use strict";
@@ -317,7 +319,16 @@ const I18N_EN = {
  "프레임 ": "Lost frames: ",
  "개 누락 (FID ": " (FID ",
  "프레임을 수신했습니다 (N=": "Frame received (N=",
- "). 현재 버전은 수신과 검사까지 지원하고, 스펙트럼 화면 표시는 다음 단계입니다.": "). This version only receives and validates frames; the spectrum display comes in a later step.",
+ "). 프레임 보기(Frame view) 패널에 표시합니다.": "). It is shown in the Frame view panel.",
+ "프레임 보기(Frame view)": "Frame view",
+ "정지(Hold)": "Hold",
+ "새 프레임이 와도 화면을 바꾸지 않습니다": "Keep the current curves when new frames arrive",
+ "프레임 지우기": "Clear frames",
+ "프레임 화면을 지웠습니다.": "Frame view cleared.",
+ "현재 프레임 화면을 PNG 이미지로 저장합니다": "Save the current frame view as a PNG image",
+ "T28 프레임 묶음(종류별 창, x/y 범위)": "T28 Frame grouping (lane per kind, x/y range)",
+ "T29 소스별 최신 프레임, 정지(Hold)": "T29 Latest frame per source, Hold",
+ "T30 프레임 그리기(캔버스)": "T30 Frame drawing (canvas)",
  "#names 줄에 이름이 없습니다: ": "No names in #names line: ",
  "#fs 값이 올바르지 않습니다: ": "Invalid #fs value: ",
  "#fs 값이 상한(": "#fs value exceeds the limit (",
@@ -414,7 +425,7 @@ const I18N_EN = {
  "이 브라우저에는 Web Serial이 없습니다. 시뮬레이터는 사용할 수 있습니다. 시리얼 연결은 Chrome 또는 Edge 데스크톱이 필요합니다.": "Web Serial is not available in this browser. The simulator still works. Serial connection requires desktop Chrome or Edge.",
  "M2 뷰어 준비 완료. [시뮬레이터 시작]을 눌러 보십시오.": "M2 viewer ready. Press [Start simulator].",
  "STM32 시리얼 데이터 뷰어": "STM32 Serial Data Viewer",
- "M2 · v14 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)": "M2 · v14 · Simulator + text/binary parser + strip panels",
+ "M2 · v15 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel) + 프레임 보기(Frame view)": "M2 · v15 · Simulator + text/binary parser + strip panels + frame view",
  "시뮬레이터(Simulator)": "Simulator",
  "정현파 + 잡음 (Sine + Noise)": "Sine + Noise",
  "ECG · PPG · 가속도 (ECG/PPG/Accel)": "ECG / PPG / Accel",
@@ -499,7 +510,7 @@ const I18N_EN = {
  "CRC 오류:": "CRC errors:",
  "누락:": "Lost:",
  "화면:": "Display:",
- "STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v14 · 개발: JeongWhan Lee · KKU-BME · 2026-11": "STM32 Serial Data Viewer M2 v14 · Developed by JeongWhan Lee · KKU-BME · 2026-11",
+ "STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v15 · 개발: JeongWhan Lee · KKU-BME · 2026-11": "STM32 Serial Data Viewer M2 v15 · Developed by JeongWhan Lee · KKU-BME · 2026-11",
  "모드": "Mode",
  "스크롤(Roll)": "Roll",
  "스윕(Sweep)": "Sweep",
@@ -562,7 +573,7 @@ function i18nTree(root) {
 function setLang(l, persist) {
   LANG = l;
   document.documentElement.dataset.lang = l; document.documentElement.lang = l;
-  document.title = l === "en" ? "STM32 Serial Data Viewer M2 (v14)" : "STM32 시리얼 데이터 뷰어 M2 (v14)";
+  document.title = l === "en" ? "STM32 Serial Data Viewer M2 (v15)" : "STM32 시리얼 데이터 뷰어 M2 (v15)";
   i18nTree(document.body);
   const b = document.getElementById("btnLang");
   if (b) { b.textContent = l === "en" ? "한국어" : "English"; b.title = l === "en" ? "Switch to Korean" : "Switch to English (영어로 전환)"; }
@@ -857,7 +868,7 @@ class TextParser {
     }
     this.lastFid = fr.fid;
     if (this.sink.frame) this.sink.frame(fr);
-    if (!this.frameNoted) { this.frameNoted = true; this.sink.log(_T("프레임을 수신했습니다 (N=") + fr.y.length + _T("). 현재 버전은 수신과 검사까지 지원하고, 스펙트럼 화면 표시는 다음 단계입니다."), "warn"); }
+    if (!this.frameNoted) { this.frameNoted = true; this.sink.log(_T("프레임을 수신했습니다 (N=") + fr.y.length + _T("). 프레임 보기(Frame view) 패널에 표시합니다."), "ok"); }
   }
   _printable(s) { return s.replace(/[^\x20-\x7E]/g, (c) => "\\x" + c.charCodeAt(0).toString(16).padStart(2, "0")); }
   _line(raw) {
@@ -1465,9 +1476,221 @@ class StripPanel {
 }
 
 /* =====================================================================
+ * 4b. 프레임 보기 (Frame view)
+ *    - 프레임은 한 채널의 정지된 곡선 하나(시간 파형 또는 스펙트럼)이다. x[i] = x0 + i*dx
+ *    - 소스(SRC)와 종류(KIND)마다 가장 최근 프레임 하나를 보관하여 그린다.
+ *      같은 FID로 보낸 여러 곡선은 차례로 도착해도 화면이 깜박이지 않는다.
+ *    - 종류(KIND)와 x 단위(XUNIT)가 같은 곡선은 한 창에 겹쳐 그리고, 다르면 창을 나눈다.
+ *    - 첫 프레임이 오기 전에는 패널을 숨긴다.
+ * ===================================================================== */
+const FRAME_KIND = ["Time waveform", "Magnitude spectrum", "Power spectrum", "Other"];
+const FRAME_XUNIT = ["Index", "Time [s]", "Frequency [Hz]"];
+
+// 곡선들을 창(lane)으로 묶고 각 창의 x, y 범위를 구한다. (자체 시험에서도 사용)
+function frameGroups(curves) {
+  const map = new Map();
+  for (const f of curves) {
+    const key = f.kind + "|" + f.xunit;
+    if (!map.has(key)) map.set(key, { kind: f.kind, xunit: f.xunit, curves: [], x0: Infinity, x1: -Infinity, ylo: Infinity, yhi: -Infinity });
+    const g = map.get(key);
+    g.curves.push(f);
+    const n = f.y.length, dx = f.dx > 0 ? f.dx : 1;
+    g.x0 = Math.min(g.x0, f.x0); g.x1 = Math.max(g.x1, f.x0 + (n - 1) * dx);
+    for (let i = 0; i < n; i++) { const v = f.y[i]; if (v < g.ylo) g.ylo = v; if (v > g.yhi) g.yhi = v; }
+  }
+  const out = Array.from(map.values()).sort((a, b) => a.kind - b.kind || a.xunit - b.xunit);
+  out.forEach((g) => { g.curves.sort((a, b) => a.src - b.src); if (!(g.x1 > g.x0)) g.x1 = g.x0 + 1; });
+  return out;
+}
+
+class FramePanel {
+  constructor(app) {
+    this.app = app;
+    this.curves = new Map();          // "kind|src" -> 가장 최근 프레임
+    this.shown = [];                  // 화면에 그리는 곡선 (정지 중에는 바뀌지 않는다)
+    this.ver = 0; this.count = 0; this.lastFid = -1;
+    this.hold = false; this.yAuto = true; this.yMin = -1000; this.yMax = 5000; this.grid = true;
+    this.lastSig = ""; this.w = 0; this.h = 0;
+    this._build();
+  }
+  _build() {
+    const el = document.createElement("section");
+    el.className = "panel frame";
+    el.style.display = "none";
+    el.innerHTML =
+      '<div class="phead">' +
+      ' <span class="ptitle">프레임 보기(Frame view)</span>' +
+      ' <label title="새 프레임이 와도 화면을 바꾸지 않습니다"><input type="checkbox" class="cHold"> 정지(Hold)</label>' +
+      ' <label><input type="checkbox" class="cYAuto" checked> Y 자동</label>' +
+      ' <label>Y 최소 <input type="number" class="nYMin" value="-1000" step="100"></label>' +
+      ' <label>Y 최대 <input type="number" class="nYMax" value="5000" step="100"></label>' +
+      ' <label><input type="checkbox" class="cGrid" checked> 격자</label>' +
+      ' <span class="sp"></span>' +
+      ' <button class="bClr">프레임 지우기</button>' +
+      ' <button class="bImg" title="현재 프레임 화면을 PNG 이미지로 저장합니다">이미지 저장(PNG)</button>' +
+      '</div>' +
+      '<div class="cvwrap"><div class="cvbox"><canvas></canvas></div></div>';
+    i18nTree(el);
+    this.el = el;
+    this.canvas = el.querySelector("canvas");
+    this.ctx = this.canvas.getContext("2d");
+    this.box = el.querySelector(".cvbox");
+    const q = (s) => el.querySelector(s);
+    q(".cHold").onchange = (e) => { this.hold = e.target.checked; if (!this.hold) this._show(); };
+    q(".cYAuto").onchange = (e) => { this.yAuto = e.target.checked; this.touch(); };
+    q(".nYMin").onchange = (e) => { this.yMin = +e.target.value; this.touch(); };
+    q(".nYMax").onchange = (e) => { this.yMax = +e.target.value; this.touch(); };
+    q(".cGrid").onchange = (e) => { this.grid = e.target.checked; this.touch(); };
+    q(".bClr").onclick = () => { this.clear(); this.app.log(_T("프레임 화면을 지웠습니다."), "info"); };
+    q(".bImg").onclick = () => this.saveImage();
+    if (typeof ResizeObserver !== "undefined") { this.ro = new ResizeObserver(() => this.touch()); this.ro.observe(this.box); }
+  }
+  touch() { this.lastSig = ""; }
+  get frozen() { return this.hold || this.app.paused; }
+  // 파서가 프레임 하나를 넘겨 준다.
+  add(fr) {
+    this.curves.set(fr.kind + "|" + fr.src, fr);
+    this.count++; this.lastFid = fr.fid;
+    if (this.el.style.display === "none") this.el.style.display = "";
+    if (!this.frozen) this._show();
+  }
+  _show() { this.shown = Array.from(this.curves.values()); this.ver++; this.touch(); }
+  // 보관한 프레임을 지운다. 패널은 다음 프레임이 올 때까지 빈 화면으로 남는다.
+  clear() { this.curves.clear(); this.shown = []; this.count = 0; this.lastFid = -1; this.ver++; this.touch(); }
+
+  render() {
+    if (this.el.style.display === "none") return false;
+    const r = this.box.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(50, Math.floor(r.width)), h = Math.max(50, Math.floor(r.height));
+    const sig = [this.ver, w, h, dpr, this.frozen].join("|");
+    if (sig === this.lastSig) return false;
+    this.lastSig = sig;
+    if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
+      this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
+    }
+    this.w = w; this.h = h;
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.draw(this.ctx, w, h);
+    return true;
+  }
+
+  draw(ctx, W, H) {
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+    ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+    ctx.fillStyle = "#222"; ctx.font = "bold 13px Arial, sans-serif";
+    ctx.fillText("Frame View   |   Latest FID: " + (this.lastFid < 0 ? "-" : this.lastFid) + "   |   Frames received: " + this.count, 12, 17);
+    ctx.fillStyle = "#666"; ctx.font = "11px Arial, sans-serif";
+    ctx.fillText("Each curve is the latest frame from its source (SRC). Time waveforms and spectra are drawn in separate lanes.", 12, 33);
+    if (this.frozen) {
+      ctx.fillStyle = "#b3261e"; ctx.font = "bold 12px Arial, sans-serif"; ctx.textAlign = "right";
+      ctx.fillText("HOLD (reception continues)", W - 12, 17); ctx.textAlign = "left";
+    }
+    const mL = 66, mR = 16, mT = 44, mB = 4, axH = 34, gap = 10;
+    const plotX = mL, plotW = W - mL - mR;
+    const groups = frameGroups(this.shown);
+    if (plotW < 40 || H - mT - mB < 40) return;
+    if (!groups.length) {
+      ctx.strokeStyle = "#999"; ctx.lineWidth = 1; ctx.strokeRect(plotX + 0.5, mT + 0.5, plotW, H - mT - mB - axH);
+      ctx.fillStyle = "#777"; ctx.font = "13px Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("No frame yet.", plotX + plotW / 2, mT + (H - mT - mB - axH) / 2);
+      return;
+    }
+    const n = groups.length;
+    const lh = (H - mT - mB - n * axH - (n - 1) * gap) / n;
+    if (lh < 20) return;
+    groups.forEach((g, gi) => {
+      const y0 = mT + gi * (lh + axH + gap);
+      let lo, hi;
+      if (this.yAuto) {
+        lo = g.ylo; hi = g.yhi;
+        if (!isFinite(lo)) { lo = 0; hi = 1; }
+        if (hi - lo < 1e-9) { const m = Math.max(1, Math.abs(hi) * 0.05); lo -= m; hi += m; }
+        const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+      } else { lo = this.yMin; hi = this.yMax; if (!(hi > lo)) hi = lo + 1; }
+      const X = (x) => plotX + ((x - g.x0) / (g.x1 - g.x0)) * plotW;
+      const Y = (v) => y0 + lh - ((v - lo) / (hi - lo)) * lh;
+      // 틀, 눈금, 격자
+      ctx.font = "11px Arial, sans-serif"; ctx.lineWidth = 1;
+      ctx.strokeStyle = "#999"; ctx.strokeRect(plotX + 0.5, y0 + 0.5, plotW, lh);
+      const yt = ticksOf(lo, hi, Math.max(3, Math.floor(lh / 26)));
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (const v of yt.list) {
+        const y = Math.round(Y(v)) + 0.5;
+        if (this.grid) { ctx.strokeStyle = "#e4e6ea"; ctx.beginPath(); ctx.moveTo(plotX, y); ctx.lineTo(plotX + plotW, y); ctx.stroke(); }
+        ctx.strokeStyle = "#999"; ctx.beginPath(); ctx.moveTo(plotX - 4, y); ctx.lineTo(plotX, y); ctx.stroke();
+        ctx.fillStyle = "#444"; ctx.fillText(fmtTick(v, yt.step), plotX - 7, Y(v));
+      }
+      const xt = ticksOf(g.x0, g.x1, 8);
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      for (const v of xt.list) {
+        const x = Math.round(X(v)) + 0.5;
+        if (this.grid) { ctx.strokeStyle = "#e4e6ea"; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + lh); ctx.stroke(); }
+        ctx.strokeStyle = "#999"; ctx.beginPath(); ctx.moveTo(x, y0 + lh); ctx.lineTo(x, y0 + lh + 4); ctx.stroke();
+        ctx.fillStyle = "#444"; ctx.fillText(fmtTick(v, xt.step), X(v), y0 + lh + 6);
+      }
+      ctx.fillText(FRAME_XUNIT[g.xunit] || "x", plotX + plotW / 2, y0 + lh + 20);
+      ctx.save(); ctx.translate(14, y0 + lh / 2); ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#444";
+      ctx.fillText(FRAME_KIND[g.kind] || "Frame", 0, 0);
+      ctx.restore();
+      // 곡선: 점이 픽셀보다 많으면 픽셀 열마다 최솟값과 최댓값을 잇는다.
+      ctx.save(); ctx.beginPath(); ctx.rect(plotX, y0, plotW, lh); ctx.clip();
+      g.curves.forEach((f) => {
+        const c = f.src % COLORS.length, dx = f.dx > 0 ? f.dx : 1, m = f.y.length;
+        ctx.strokeStyle = COLORS[c]; ctx.lineWidth = 1.4; ctx.lineJoin = "round";
+        ctx.setLineDash(g.curves.length > 1 ? DASHES[c] : []);
+        ctx.beginPath();
+        if (m <= plotW) {
+          for (let i = 0; i < m; i++) { const x = X(f.x0 + i * dx), y = Y(f.y[i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+        } else {
+          let col = -1, mn = 0, mx = 0, started = false;
+          const flush = () => { if (col < 0) return; const x = plotX + col + 0.5; if (!started) { ctx.moveTo(x, Y(mn)); started = true; } else ctx.lineTo(x, Y(mn)); ctx.lineTo(x, Y(mx)); };
+          for (let i = 0; i < m; i++) {
+            const cx = Math.floor(X(f.x0 + i * dx) - plotX), v = f.y[i];
+            if (cx !== col) { flush(); col = cx; mn = mx = v; } else { if (v < mn) mn = v; if (v > mx) mx = v; }
+          }
+          flush();
+        }
+        ctx.stroke();
+      });
+      ctx.setLineDash([]); ctx.restore();
+      // 범례: SRC, FID, 점 수
+      const rowH = 15, bw = 170, bh = g.curves.length * rowH + 8, bx = plotX + plotW - bw - 6, by = y0 + 6;
+      ctx.fillStyle = "rgba(255,255,255,0.88)"; ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = "#bbb"; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, bw, bh);
+      g.curves.forEach((f, i) => {
+        const c = f.src % COLORS.length, y = by + 4 + i * rowH + rowH / 2;
+        ctx.strokeStyle = COLORS[c]; ctx.lineWidth = 1.6; ctx.setLineDash(g.curves.length > 1 ? DASHES[c] : []);
+        ctx.beginPath(); ctx.moveTo(bx + 6, y); ctx.lineTo(bx + 34, y); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = "#222"; ctx.font = "11px Arial, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText("SRC " + f.src + " · FID " + f.fid + " · N " + f.y.length, bx + 40, y);
+      });
+    });
+  }
+
+  // 현재 프레임 화면을 PNG로 저장한다. (스트립 패널과 같은 형식)
+  saveImage() {
+    const cv = this.canvas;
+    if (!cv.width || !cv.height || !this.shown.length) { this.app.log(_T("저장할 그래프가 아직 없습니다."), "warn"); return; }
+    const dpr = cv.width / (cv.clientWidth || cv.width), fh = Math.round(20 * dpr);
+    const out = document.createElement("canvas");
+    out.width = cv.width; out.height = cv.height + fh;
+    const g = out.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, out.width, out.height);
+    g.drawImage(cv, 0, 0);
+    g.fillStyle = "#777"; g.font = Math.round(11 * dpr) + "px Arial, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle";
+    const d = new Date();
+    g.fillText("Saved: " + stampOf(d, true) + "   |   STM32 Serial Data Viewer " + VERSION_TAG + "   |   " + this.app.inputName, 8 * dpr, cv.height + fh / 2);
+    const name = "FrameView_FID" + this.lastFid + "_" + stampOf(d, false) + ".png";
+    out.toBlob((blob) => { downloadBlob(blob, name); this.app.log(_T("그래프 이미지를 저장했습니다: ") + name, "ok"); }, "image/png");
+  }
+}
+
+/* =====================================================================
  * 5. 응용 프로그램 (App): 입력 연결, 패널 관리, 상태 표시줄
  * ===================================================================== */
-const VERSION_TAG = "M2 v14";
+const VERSION_TAG = "M2 v15";
 
 /* ADC 코드 → 전압 배율. 마지막 코드(2^N − 1)가 Vref/이득이 되도록 정한다. (ST LL 매크로 __LL_ADC_CALC_DATA_TO_VOLTAGE와 같은 관례)
  * 표시값 = 코드 × 배율. 단위가 mV이면 1000배 한다. */
@@ -1632,6 +1855,7 @@ const app = {
     $("btnSerial").textContent = this.port ? _T("연결 해제") : _T("연결");
     this.recUI(); this.adcUI(); this.portUI();
     this.panels.forEach((p) => { p.rebuildTable(true); p.rebuildSide(true); p.touch(); });
+    if (this.framePanel) i18nTree(this.framePanel.el);
     this.logDirty = true; this.updateStatus(); this.updateReview();
   },
 
@@ -1641,6 +1865,7 @@ const app = {
     $("btnPause").textContent = v ? _T("재개") : _T("일시정지");
     $("btnPause").classList.toggle("on", v);
     this.panels.forEach((p) => p.touch());
+    if (this.framePanel) { if (!v && !this.framePanel.hold) this.framePanel._show(); else this.framePanel.touch(); }
     if ($("rvInfo")) this.updateReview();
   },
 
@@ -1726,6 +1951,7 @@ const app = {
     this.parser = this.makeParser();
     this.setPaused(false);
     this.panels.forEach((p) => { p.laneRange = []; p._tabKey = null; p.touch(); });
+    if (this.framePanel) this.framePanel.clear();
   },
 
   makeParser() {
@@ -1739,7 +1965,7 @@ const app = {
         self.log(_T("표본화율(fs) = ") + v + _T(" Hz (#fs 줄)"), "ok");
         return true;
       },
-      frame: (fr) => { self.lastFrame = fr; },
+      frame: (fr) => { self.lastFrame = fr; if (self.framePanel) self.framePanel.add(fr); },
       log: (t, lv) => self.log(t, lv)
     });
   },
@@ -1890,6 +2116,7 @@ const app = {
     this.lastDraw = now;
     let drew = 0;
     for (const p of this.panels) if (p.render()) drew++;
+    if (this.framePanel && this.framePanel.render()) drew++;
     if (drew) this.fpsCount++;
     if (now - this.fpsT >= 1000) {
       $("stFps").textContent = Math.round((this.fpsCount * 1000) / (now - this.fpsT));
@@ -2031,6 +2258,28 @@ function runSelfTest() {
   { const e = (t, k) => Array.from(encodeCmd(t, k)).join(",");
     ok(_T("T26 명령 줄 끝 문자(LF, CR+LF, CR, 없음)"), e("AB", "lf") === "65,66,10" && e("AB", "crlf") === "65,66,13,10" && e("AB", "cr") === "65,66,13" && e("AB", "none") === "65,66" && e("", "lf") === "10", e("AB", "crlf")); }
   { ok(_T("T27 포트 표시(VID:PID)"), portLabel({ usbVendorId: 0x0483, usbProductId: 0x374B }) === "USB 0483:374B (STMicroelectronics)" && portLabel({}) === "" && portLabel({ usbVendorId: 0x1234, usbProductId: 0xAB }) === "USB 1234:00AB", portLabel({ usbVendorId: 0x0483, usbProductId: 0x374B })); }
+  // T28~T30: 프레임 보기
+  const mkF = (src, fid, kind, xunit, x0, dx, y) => ({ src, fid, kind, xunit, x0, dx, y: Float32Array.from(y) });
+  { const g = frameGroups([mkF(1, 3, 0, 1, 0, 0.5, [4, 5, 6, 7]), mkF(0, 3, 0, 1, 0, 0.5, [1, 2, 3]), mkF(0, 3, 1, 2, 0, 10, [9, 8])]);
+    ok(_T("T28 프레임 묶음(종류별 창, x/y 범위)"), g.length === 2 && g[0].kind === 0 && g[0].curves.length === 2 && g[0].curves[0].src === 0 && g[0].x0 === 0 && g[0].x1 === 1.5 && g[0].ylo === 1 && g[0].yhi === 7 && g[1].kind === 1 && g[1].x1 === 10 && g[1].ylo === 8 && g[1].yhi === 9, JSON.stringify(g.map((x) => [x.kind, x.curves.length, x.x0, x.x1, x.ylo, x.yhi]))); }
+  { const fake = { paused: false, log: () => {}, inputName: "" }, p = new FramePanel(fake);
+    p.add(mkF(0, 1, 0, 1, 0, 1, [1, 2])); p.add(mkF(1, 1, 0, 1, 0, 1, [3, 4])); p.add(mkF(0, 2, 0, 1, 0, 1, [5, 6]));
+    const a = p.shown.length === 2 && p.shown.find((f) => f.src === 0).fid === 2 && p.count === 3 && p.lastFid === 2;
+    p.hold = true; p.add(mkF(0, 3, 0, 1, 0, 1, [7, 8]));
+    const b = p.shown.find((f) => f.src === 0).fid === 2;
+    p.hold = false; p._show();
+    const c = p.shown.find((f) => f.src === 0).fid === 3;
+    p.clear();
+    ok(_T("T29 소스별 최신 프레임, 정지(Hold)"), a && b && c && p.shown.length === 0 && p.count === 0, [a, b, c].join()); }
+  { const fake = { paused: false, log: () => {}, inputName: "" }, p = new FramePanel(fake);
+    const ys = Array.from({ length: 2000 }, (_, i) => Math.sin(TWO_PI * i / 500));
+    p.add(mkF(0, 1, 0, 1, 0, 0.002, ys)); p.add(mkF(0, 1, 1, 2, 0, 1, [0, 5, 1]));
+    const cv = document.createElement("canvas"); cv.width = 400; cv.height = 300;
+    const g = cv.getContext("2d"); p.draw(g, 400, 300);
+    const d = g.getImageData(0, 0, 400, 300).data;
+    let hit = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0x1f) < 40 && Math.abs(d[i + 1] - 0x4e) < 40 && Math.abs(d[i + 2] - 0x9c) < 40 && d[i + 2] > d[i] + 60) hit++;
+    ok(_T("T30 프레임 그리기(캔버스)"), hit > 200, "pixels=" + hit); }
   const pass = results.filter((x) => x.pass).length;
   return { pass, total: results.length, results };
 }
@@ -2072,6 +2321,9 @@ function runSelfTest() {
   window.__runSelfTest = runSelfTest;     // 자동 시험(헤드리스 브라우저)에서 호출
   window.__app = app;
 
+  // 프레임 보기 패널: 맨 위에 두고, 첫 프레임이 올 때까지 숨긴다.
+  app.framePanel = new FramePanel(app);
+  $("panels").appendChild(app.framePanel.el);
   // 기본 패널 2개: 스크롤(채널별 개별 창)과 스윕(한 창에 겹침)
   app.addPanel("roll", "stack");
   app.addPanel("sweep", "overlay");
@@ -2100,7 +2352,7 @@ function runSelfTest() {
   <div class="aboutCard">
     <div class="atitle" id="aboutTitle">STM32 시리얼 데이터 뷰어</div>
     <div class="l-ko">
-    <div class="aver">Serial Data Viewer · M2 v14 · 시뮬레이터 + 텍스트/바이너리 파서 + 스트림 패널</div>
+    <div class="aver">Serial Data Viewer · M2 v15 · 시뮬레이터 + 텍스트/바이너리 파서 + 스트림 패널 + 프레임 보기</div>
 
     <h3>개발 언어와 기술 (Languages &amp; Technologies)</h3>
     <table>
@@ -2151,7 +2403,7 @@ AX&nbsp; = 38.4·sin(2π·1.7·<i>t</i>)·(0.5 + 0.5·sin(2π·0.1·<i>t</i>)) +
 
     </div>
     <div class="l-en">
-    <div class="aver">Serial Data Viewer · M2 v14 · Simulator + text/binary parser + strip panels</div>
+    <div class="aver">Serial Data Viewer · M2 v15 · Simulator + text/binary parser + strip panels + frame view</div>
 
     <h3>Languages &amp; Technologies</h3>
     <table>

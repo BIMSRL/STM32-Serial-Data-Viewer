@@ -12,14 +12,14 @@ A single-file, no-install **web viewer** that plots signals sent by an STM32 mic
 
 *Viewer M2 v12 running the built-in ECG / PPG / Accel simulator: a Roll panel with one lane per channel (top) and a Sweep panel with all channels overlaid (bottom).*
 
-> **Status.** Verified with the built-in simulator, a mock serial port, packets generated on a PC and a real STM32 board. The frame (spectrum) display of the viewer is not implemented yet. See [`docs/en/revision_history.md`](docs/en/revision_history.md).
+> **Status.** Verified with the built-in simulator, a mock serial port, packets generated on a PC and a real STM32 board. Since viewer v15, frames (time waveforms and spectra) are drawn in the frame view panel. See [`docs/en/revision_history.md`](docs/en/revision_history.md).
 
 ## Repository layout
 
 ```text
 .
 ├── viewer/
-│   ├── serial_data_viewer_M2_v14.html      # the viewer (simulator, text + binary parser)
+│   ├── serial_data_viewer_M2_v15.html      # the viewer (simulator, text + binary parser, frame view)
 │   └── serial_connection_test_v06.html     # minimal Web Serial connection test page
 ├── firmware/
 │   ├── viewer_proto/                       # C library, English comments
@@ -34,7 +34,7 @@ A single-file, no-install **web viewer** that plots signals sent by an STM32 mic
 
 ### 1. Try the viewer without hardware
 
-1. Open `viewer/serial_data_viewer_M2_v14.html` in any recent browser.
+1. Open `viewer/serial_data_viewer_M2_v15.html` in any recent browser.
 2. Start the built-in simulator (sine + noise, or an ECG/PPG-like preset) and watch the strip chart.
 3. Use the **EN/KO** button in the corner to switch the language. You can also force it with `?lang=en` or `?lang=ko` in the URL.
 
@@ -94,7 +94,7 @@ At 115200 baud a UART carries about 11.5 kB/s, so 3 channels at 500 Hz in text (
 ## Known limitations
 
 - Whether Web Serial works on a page opened from `file://` must be checked on the target PC; otherwise serve the page from `localhost` or over HTTPS.
-- Frame (spectrum) packets are received, validated and counted, but not displayed yet.
+- The frame view draws only the latest frame of each source (SRC); there is no frame history or cursor measurement yet.
 - Lost binary packets are counted but not filled in the time axis; only the first SRC is displayed.
 - Tested on Chromium only.
 

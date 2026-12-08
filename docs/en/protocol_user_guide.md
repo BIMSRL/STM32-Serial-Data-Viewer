@@ -2,7 +2,7 @@
 title: STM32 Serial Data Viewer - Transmission Protocol User Guide
 author: Lee, JeongWhan
 date: 2026-12-08
-version: 1.3
+version: 1.4
 ---
 
 # STM32 Serial Data Viewer - Transmission Protocol User Guide
@@ -83,7 +83,7 @@ void app_loop(int16_t ecg, int16_t ppg, int16_t acc)
 
 ### 2.4 Connect the viewer
 
-1. Connect the board to the PC and open viewer M2 (`viewer/serial_data_viewer_M2_v14.html`) in Chrome or Edge.
+1. Connect the board to the PC and open viewer M2 (`viewer/serial_data_viewer_M2_v15.html`) in Chrome or Edge.
 2. Choose the ST-LINK port with the connect button and set the baud rate to the same value as in the firmware.
 3. If the channel names (ECG, PPG, ACC) and fs (500 Hz) appear automatically, the link works.
 
@@ -100,7 +100,7 @@ The viewer decides the kind of a line from its first character. A line ends with
 | digit, `+`, `-`, `.` | Sample line | `123,-456,789` |
 | `#names,` | Channel names | `#names,ECG,PPG,ACC` |
 | `#fs,` | Sampling frequency | `#fs,500` |
-| `@F,` | Frame line | Received and validated since viewer v11 (on-screen display is a later stage). |
+| `@F,` | Frame line | Received and validated since viewer v11 and drawn in the frame view since v15 (section 3.8). |
 | any other character | Log line | `boot ok` |
 
 ### 3.2 Order of transmission
@@ -201,6 +201,35 @@ The row "Command" sends text to the board. Type the text and press **Enter** or 
 | Encoding | UTF-8 text. Binary commands are not supported. |
 
 > The firmware needs a UART receive routine (for example, interrupt or DMA reception with a line buffer) to read the command, and it must use the same line end. If the board prints text that is not a number line, it is shown in the log as a log line.
+
+### 3.8 Frame view (viewer v15 or later)
+
+A frame is one still curve of one channel. It is used to send a segment of a time waveform or an FFT spectrum at once (section 5.3). When the first frame arrives, the viewer opens the "Frame view" panel at the top of the panel list. Binary frame packets and `@F` lines are drawn the same way.
+
+**Table 4D.** Display rules of the frame view
+
+| Item | Behavior |
+|---|---|
+| Storage | The latest frame of each source (SRC) and kind (KIND) is kept. Several curves sent with the same FID do not make the screen flicker while they arrive one after another. |
+| Lanes | Curves with the same kind and x unit are overlaid in one lane. If a time waveform and a spectrum are sent together, the lanes are stacked. |
+| x axis | x[i] = X0 + i·DX. The axis is labeled `Index`, `Time [s]` or `Frequency [Hz]` by the x unit. |
+| Legend | Each curve shows `SRC number · FID · N`. The color is chosen by the SRC number. |
+| Hold | When on, new frames do not change the screen. [Pause] in the toolbar has the same effect. Reception and counting continue. |
+| Clear | [Clear frames] removes the stored curves. The curve of a source that stopped sending stays until it is cleared. |
+| Save | [Save image (PNG)] saves the current view. |
+
+For example, capturing one period (500 points) of 3 channels and sending them with the same FID draws three overlaid curves in one lane.
+
+```c
+uint16_t fid = vp_new_fid(&g_vp);            /* once per capture */
+for (uint8_t ch = 0; ch < 3; ch++) {
+    /* send after the DMA transfer of the previous frame has ended (section 7.1) */
+    vp_send_frame(&g_vp, ch, fid, VP_KIND_TIME, VP_DT_INT16, VP_XUNIT_SEC,
+                  500, 0.0f, 1.0f / 500.0f, g_scope[ch]);
+}
+```
+
+> Frame packets are large. 500 int16 points take 1024 bytes, so give `vp_hal_init()` a TX buffer of at least `VP_PACKET_SIZE_FRAME(500, 2)` bytes.
 
 ## 4. Bandwidth Calculation
 
@@ -311,7 +340,7 @@ vp_send_frame(&g_vp, 0, fid, VP_KIND_MAG, VP_DT_FLOAT32, VP_XUNIT_HZ,
 | SEQ skips | The number of missing packets is counted as lost and a warning is written to the log. No gap is inserted in the time axis. |
 | Several SRC | Only the first SRC received is displayed and the others are ignored (the viewer displays one source at a time). |
 | FS of a stream | If the value changes, it is handled like `#fs` (a packet above 1000 Hz is discarded). |
-| Frame (binary, `@F` line) | Validated and stored; the number of frames and missing FIDs are counted. Displaying the spectrum on screen is a later stage. |
+| Frame (binary, `@F` line) | Validated and drawn in the frame view (v15); the number of frames and missing FIDs are counted. |
 
 ## 6. Return Values and Error Handling
 
@@ -397,7 +426,7 @@ gcc -std=c99 -Wall -Wextra -Wpedantic -fsanitize=address,undefined \
 
 ## 10. Known Limitations
 
-- The viewer does not fill the gap of lost binary stream packets in the time axis. Displaying frames (spectra) on screen is a later stage.
+- The viewer does not fill the gap of lost binary stream packets in the time axis.
 - The text floating-point conversion cannot exceed the `float` precision (about 7 significant digits).
 
 ## Appendix A. Glossary

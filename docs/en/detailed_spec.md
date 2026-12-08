@@ -161,7 +161,7 @@ The x values of a frame are computed as $x[i]=X_0+i\cdot DX$. Send $DX=1/F_s$ [s
 | Frame: ECG N=1024, time (int16) + spectrum (float32) | about 4 kB | 2.05 s | about 2 kB/s |
 | Frame: PPG N=512, time + spectrum | about 2 kB | 5.12 s | about 0.4 kB/s |
 
-> Design so that the sum is at most half of the throughput. The highest baud rate that the ST-Link virtual COM port supports and its stability are checked on the lab PC. [to be confirmed]
+> Design so that the sum is at most half of the throughput.
 
 ---
 
@@ -294,12 +294,11 @@ A C module that pairs with the viewer is provided with the course material.
 ## 10. Items to Be Confirmed
 
 1. Whether Web Serial works on an HTML file opened locally (including the Chrome or Edge version on the lab PCs)
-2. The maximum baud rate and the stability of the ST-Link virtual COM port
-3. The language of the UI text (Korean or English)
-4. Upper limits of the number of channels and sources (proposal: 8 sources, 8 channels per source)
-5. Whether to include a soft trigger on the viewer side
-6. Whether the conversion coefficients (scale, offset) are UI inputs or included in the packet
-7. Whether to make a separate installable artifact version only for the instructor's PC
+2. The language of the UI text (Korean or English)
+3. Upper limits of the number of channels and sources (proposal: 8 sources, 8 channels per source)
+4. Whether to include a soft trigger on the viewer side
+5. Whether the conversion coefficients (scale, offset) are UI inputs or included in the packet
+6. Whether to make a separate installable artifact version only for the instructor's PC
 
 ---
 

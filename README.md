@@ -12,7 +12,7 @@ A single-file, no-install **web viewer** that plots signals sent by an STM32 mic
 
 *Viewer M2 v12 running the built-in ECG / PPG / Accel simulator: a Roll panel with one lane per channel (top) and a Sweep panel with all channels overlaid (bottom).*
 
-> **Status.** Verified with the built-in simulator, a mock serial port and packets generated on a PC. **It has not yet been tested on a real STM32 board.** The frame (spectrum) display of the viewer is not implemented yet. See [`docs/en/revision_history.md`](docs/en/revision_history.md).
+> **Status.** Verified with the built-in simulator, a mock serial port, packets generated on a PC and a real STM32 board. The frame (spectrum) display of the viewer is not implemented yet. See [`docs/en/revision_history.md`](docs/en/revision_history.md).
 
 ## Repository layout
 

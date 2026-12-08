@@ -201,10 +201,6 @@
  *        Impossible at 115200 baud (11.5 kB/s), and it uses 43 % even at 921600 baud (92 kB/s).
  *        The same condition as int16 binary is about 16 kB/s (17 %), so binary is recommended.
  *
- *  The highest baud rate that the ST-Link virtual COM port supports depends on the
- *  board and the firmware version, so check it on the lab PC. (Specification
- *  section 10 [to be confirmed])
- *
  *
  * ============================================================================
  *  7. Errors and drops

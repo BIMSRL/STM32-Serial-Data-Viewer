@@ -32,10 +32,9 @@ version: 3
 | Language | **Korean/English toggle** inside the single HTML file (v12) |
 | Implementation | Single HTML file without external libraries (HTML5, CSS3, plain JavaScript) |
 | Automatic test | All 22 items of the built-in self-test pass (13 for M1 + 9 binary tests for M2) |
-| Test on real hardware | **Not done.** Only the simulator and a mock serial port were used. |
+| Test on real hardware | Confirmed working on a real STM32 board by the author (2026-12-08). |
 
 > The functions of the two pages are not synchronized completely. The connection test page (v06) has the About window, the fixed-width counters and the language toggle; changes of viewer v06 and later do not apply to it.
-> A connection to a real STM32 board has not been tested for either the viewer or the library.
 
 ---
 
@@ -183,7 +182,6 @@ Test results:
 - Text, stream and frame data produced by the C code were fed to the viewer v11 parser; values, fs and channel names agree.
 - The HAL layer and the examples were only checked to compile with a fake `main.h` (DMA 0 and 1).
 
-> No test on a real STM32 board has been done. The maximum baud rate of the ST-LINK virtual COM port and the USART instance to use must be checked in the lab.
 
 ---
 
@@ -289,7 +287,7 @@ This section records the work done to publish the folder on GitHub.
 
 ## 9. Known Limitations and Unchecked Items
 
-- **No real device:** reception from a real STM32 over USB serial was not tested. Whether Web Serial works on a page opened as a local file (`file://`) must be checked on the lab PC. If it does not, switch to a `localhost` server or HTTPS hosting. [to be confirmed]
+- **Web Serial on a local file:** whether Web Serial works on a page opened as a local file (`file://`) must be checked on the target PC. If it does not, switch to a `localhost` server or HTTPS hosting. [to be confirmed]
 - **Throughput:** 8 channels at 1 kHz in text need about 40 kB/s if a line is about 40 bytes. The throughput of 115200 baud is about 11.5 kB/s, so text is not enough. The binary format (received by viewer v11 or later) or a higher baud rate is needed.
 - **Near the recording limit:** long recordings that reach the limit (28.8 million values) and saving a CSV of that size were not tested. A CSV is text and near the limit it becomes hundreds of MB and uses much browser memory. Saving in parts of a few hours is safer.
 - **Pause text:** the text "PAUSED (reception continues)" at the upper right of a paused screen is the same even if the input has already ended.
@@ -297,7 +295,6 @@ This section records the work done to publish the folder on GitHub.
 - **Frame display:** `@F` lines and binary frames are only received, validated and counted; only the last one is stored in `app.lastFrame`. Spectrum display is not implemented.
 - **Gaps of lost binary packets:** the gap is not filled in the time axis, so the time of the waveform after it is shifted.
 - **Several sources:** even if the binary packets have several SRC, only the first SRC is displayed.
-- **Before a real device test:** binary reception was tested only with packets generated on a PC. The fragment sizes of a real UART and the CRC error rate caused by baud rate deviation are not known.
 - **Buffer overwrite while paused:** if reception continues while paused, the interval being viewed can be overwritten, and the position is then corrected automatically to the oldest point.
 - **Language toggle:** lines already written to the log keep the language in which they were written. The label of the toggle button always shows the name of the other language. JavaScript code comments in the viewer remain in Korean.
 - **English examples:** the comments of `viewer_proto_example.c` mention "viewer M1" in one place; this is slightly outdated, since the examples also work with M2.
@@ -306,16 +303,15 @@ This section records the work done to publish the folder on GitHub.
 
 ## 10. Candidates for Future Work
 
-1. **Real device test:** build `viewer_proto` on an STM32 board, send text and binary, and check connection, reception, loss and CRC counting, and recording.
-2. **Frame panel:** add a panel that draws received frames (time waveform, FFT spectrum). (The remaining part of M2)
-3. **Binary mode of the simulator:** an option to reproduce the binary path and loss situations without a board.
-4. **Handling of lost intervals:** consider filling the time axis with gaps (NaN) when SEQ skips.
-5. **Replay of a recorded file:** load a saved CSV again and show it with the same parser and panels. (An input item of the specification)
-6. **Recording improvements:** automatic split saving (for example every 10 minutes), remaining recording time, adjustable limit
-7. **Viewing comfort:** collapsible Review line, mouse wheel movement, dragging on the panel
-8. **Test page synchronization:** reflect the About content and version notation of the viewer in the connection test page
-9. **Teaching material:** write down the throughput limit at 115200 baud and the criteria for choosing the number of channels and fs; write a library lab example from the CubeMX setting to the connection
-10. **Display of several sources:** separate the sources by SRC and show them at the same time.
+1. **Frame panel:** add a panel that draws received frames (time waveform, FFT spectrum). (The remaining part of M2)
+2. **Binary mode of the simulator:** an option to reproduce the binary path and loss situations without a board.
+3. **Handling of lost intervals:** consider filling the time axis with gaps (NaN) when SEQ skips.
+4. **Replay of a recorded file:** load a saved CSV again and show it with the same parser and panels. (An input item of the specification)
+5. **Recording improvements:** automatic split saving (for example every 10 minutes), remaining recording time, adjustable limit
+6. **Viewing comfort:** collapsible Review line, mouse wheel movement, dragging on the panel
+7. **Test page synchronization:** reflect the About content and version notation of the viewer in the connection test page
+8. **Teaching material:** write down the throughput limit at 115200 baud and the criteria for choosing the number of channels and fs; write a library lab example from the CubeMX setting to the connection
+9. **Display of several sources:** separate the sources by SRC and show them at the same time.
 
 ---
 

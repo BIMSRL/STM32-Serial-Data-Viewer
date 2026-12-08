@@ -320,10 +320,7 @@ gcc -std=c99 -Wall -Wextra -Wpedantic -fsanitize=address,undefined \
 
 ## 10. Known Limitations
 
-- Behavior on a real STM32 board needs to be tested in the lab. The HAL layer was only checked to compile with a fake `main.h`.
-- The maximum baud rate supported by the ST-LINK virtual COM port depends on the board and the firmware version and must be checked.
 - The viewer does not fill the gap of lost binary stream packets in the time axis. Displaying frames (spectra) on screen is a later stage.
-- The binary packet tests were done with packets generated on a PC; no test with a real board has been done.
 - The text floating-point conversion cannot exceed the `float` precision (about 7 significant digits).
 
 ## Appendix A. Glossary

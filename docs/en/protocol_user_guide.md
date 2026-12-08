@@ -83,7 +83,7 @@ void app_loop(int16_t ecg, int16_t ppg, int16_t acc)
 
 ### 2.4 Connect the viewer
 
-1. Connect the board to the PC and open viewer M2 (`viewer/serial_data_viewer_M2_v12.html`) in Chrome or Edge.
+1. Connect the board to the PC and open viewer M2 (`viewer/serial_data_viewer_M2_v13.html`) in Chrome or Edge.
 2. Choose the ST-LINK port with the connect button and set the baud rate to the same value as in the firmware.
 3. If the channel names (ECG, PPG, ACC) and fs (500 Hz) appear automatically, the link works.
 
@@ -157,6 +157,32 @@ printf("%d,%d,%d\r\n", ecg, ppg, acc);   /* no #names, no #fs */
 > Always send the same number of values per line. If the count changes, the viewer waits for three consecutive lines with the new count and resets the channel setting. A line must start with a digit, `+`, `-` or `.`, otherwise it is treated as a log line. To show channel names, send `#names,...` and `#fs,value` once at the start.
 >
 > Sending real numbers with `printf("%f")` may not work when floating-point output is disabled in the newlib-nano configuration. Convert them to integers (for example milli-units) or use `vp_text_sample_f32`.
+
+### 3.6 Converting raw ADC codes to voltage (viewer v13 or later)
+
+A firmware usually sends the raw ADC code (an integer, unit **LSB**: Least Significant Bit). The viewer can convert it to voltage on screen without any change in the firmware. In the toolbar group "ADC to Voltage", enter the resolution, Vref, gain and unit, then press [Apply conversion]. The scale, offset and unit of all channels in all panels are set at once. Afterwards each channel can still be edited in the channel settings table.
+
+$$\text{scale} = \frac{V_{ref}}{2^{N}-1}\cdot\frac{1}{G}\qquad(\times 1000\ \text{for mV}),\qquad \text{displayed value} = \text{raw}\times\text{scale}+\text{offset}$$
+
+**Table 4B.** Inputs of the ADC conversion
+
+| Input | Meaning | Example |
+|---|---|---|
+| Resolution $N$ | ADC resolution in bits (8, 10, 12, 14, 16, 24) | 12 |
+| Vref | Reference voltage of the ADC (the board's VDDA) | 3.3 V |
+| Gain $G$ | Gain of an amplifier in front of the ADC; 1 if there is none. With $G\neq1$ the displayed value is the voltage on the sensor side. | 1 |
+| Unit | V or mV | V |
+
+For 12 bits and 3.3 V, 1 LSB is about 0.806 mV. The last code $2^{N}-1$ corresponds to Vref/$G$ (the same convention as the ST LL macro `__LL_ADC_CALC_DATA_TO_VOLTAGE`; dividing by $2^{N}$ would differ by about 0.02 % at 12 bits). Panels with a fixed y range are set to 0 to Vref/$G$. [Back to LSB] restores scale 1, offset 0 and unit LSB. The default unit of a channel without conversion is **LSB**.
+
+**Saved values in CSV recording.** The recorder always keeps the raw values. The selector "Saved values" next to [Save recording (CSV)] chooses what is written:
+
+| Selection | Content of the CSV | Column names |
+|---|---|---|
+| Raw (LSB) | Integer codes as received | `SINE [LSB]` |
+| Converted | Raw x scale computed from the ADC conversion settings at the time of saving; the file name gets the suffix `_V` or `_mV` | `SINE [V]` |
+
+> The converted option is enabled only while a conversion is applied. The scale and offset typed in the channel settings table are for display only and are not applied to the CSV; the CSV uses the ADC conversion settings of the toolbar for all channels.
 
 ## 4. Bandwidth Calculation
 

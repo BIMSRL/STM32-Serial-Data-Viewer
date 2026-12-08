@@ -186,6 +186,7 @@ The x values of a frame are computed as $x[i]=X_0+i\cdot DX$. Send $DX=1/F_s$ [s
 | Display | Channels on/off; use no more than 3-5 colors and also distinguish by solid and dashed lines |
 | Cursor | x and y values at the mouse position; when two points are selected, $\Delta x$ and $\Delta y$ are shown |
 | Style | White background; characters on the graph (axes, legend, title) in English; units shown |
+| ADC conversion | Resolution, Vref, gain and unit set scale, offset and unit of all channels at once (scale = Vref/(2^N - 1)/G); raw values are shown in LSB |
 
 ### 5.3 Stream mode (Strip)
 
@@ -227,6 +228,7 @@ The x values of a frame are computed as $x[i]=X_0+i\cdot DX$. Send $DX=1/F_s$ [s
 | Function | Content |
 |:---|:---|
 | Save (stream) | Save the data being received as CSV (including a time column) |
+| CSV value choice | Raw (LSB) or converted (V/mV, from the ADC conversion settings); the unit is added to each column name |
 | Save (frame) | Save a frame as CSV (x column and value column) |
 | Save screen | Save a panel as PNG |
 | File replay | Replay a saved CSV through the same parser (selectable speed); useful for experiment explanation videos and course material |

@@ -23,15 +23,15 @@ version: 4
 
 | Item | Content |
 |:---|:---|
-| Latest viewer | `viewer/serial_data_viewer_M2_v12.html` |
+| Latest viewer | `viewer/serial_data_viewer_M2_v13.html` |
 | Latest connection test page | `viewer/serial_connection_test_v06.html` |
 | Development stage | M1 complete. M2 complete up to the binary parser (stream and frame packet reception, CRC, loss counting). **Frame (spectrum) display is not implemented.** |
 | STM32 transmission library | `firmware/viewer_proto/` (C99 + HAL porting layer, 61 PC tests pass). Korean-comment version in `firmware/ko/viewer_proto/` |
 | User guide | [`protocol_user_guide.md`](protocol_user_guide.md) |
 | Additional functions | Channel settings in the left column of each separate lane, y-axis label, Record and CSV saving, PNG saving of graphs, Review of past intervals |
-| Language | **Korean/English toggle** inside the single HTML file (v12) |
+| Language | **Korean/English toggle** inside the single HTML file (v13) |
 | Implementation | Single HTML file without external libraries (HTML5, CSS3, plain JavaScript) |
-| Automatic test | All 22 items of the built-in self-test pass (13 for M1 + 9 binary tests for M2) |
+| Automatic test | All 25 items of the built-in self-test pass (13 for M1 + 9 binary tests for M2 + 3 ADC conversion tests) |
 | Test on real hardware | Confirmed working on a real STM32 board by the author (2026-12-08). |
 
 > The functions of the two pages are not synchronized completely. The connection test page (v06) has the About window, the fixed-width counters and the language toggle; changes of viewer v06 and later do not apply to it.
@@ -45,7 +45,7 @@ STM32-Serial-Data-Viewer/
 ├── README.md, README_ko.md
 ├── LICENSE
 ├── viewer/
-│   ├── serial_data_viewer_M2_v12.html      # latest viewer (text + binary parser, KO/EN)
+│   ├── serial_data_viewer_M2_v13.html      # latest viewer (text + binary parser, KO/EN)
 │   └── serial_connection_test_v06.html     # Web Serial connection test page (KO/EN)
 ├── firmware/
 │   ├── viewer_proto/                       # STM32 transmission library, English comments
@@ -76,7 +76,8 @@ STM32-Serial-Data-Viewer/
 | v09 | "Screen buffer" wording in the status bar, Review slider for past intervals, fix of the overwritten-interval calculation of the paused screen |
 | v10 | An identical `#names` line received again is ignored (prevents rebuilding the settings panel, losing input focus and duplicate logs). `Source.setNames()` returns whether the names changed. |
 | v11 (M2) | Binary parser: `A5 5A` packets at the start of a line (stream and frame), CRC-16 check, counting of SEQ and FID losses, recovery after an error, mixed reception with text. Interpretation of `@F` lines. Packets, CRC errors and losses added to the status bar. 9 self-tests added |
-| **v12 (M2)** | **Korean/English toggle** (see section 6). Same functions as v11. 22/22 self-tests pass in both languages. |
+| v12 (M2) | Korean/English toggle (see section 6). Same functions as v11. 22/22 self-tests pass in both languages. |
+| **v13 (M2)** | **ADC to voltage conversion**: toolbar group with resolution, Vref, gain and unit sets scale, offset and unit of all channels (scale = Vref/(2^N-1)/G); default unit renamed from `counts` to **LSB**; fixed y range set to 0..Vref/G; "Saved values" selector (raw LSB or converted) for the CSV recording, units added to column names; 3 new self-tests (25/25 in both languages). See section 5.3. |
 
 > The version boundaries of v01-v03 were reconstructed from the order of the requests and may not be exact. From v04 on they match the files.
 
@@ -105,7 +106,7 @@ STM32-Serial-Data-Viewer/
 
 ---
 
-## 5. Current Design Summary (viewer v12)
+## 5. Current Design Summary (viewer v13)
 
 ### 5.1 Components
 
@@ -193,6 +194,20 @@ Test results:
 
 ---
 
+
+### 5.3 ADC to voltage conversion (v13)
+
+**Table 5A.** Design decisions
+
+| Item | Decision |
+|:---|:---|
+| Unit name of raw values | **LSB** (the unit of an ADC code); `counts` and `digital value` were considered and not used |
+| Scope | One common input (resolution, Vref, gain, unit) applied to all channels of all panels; per-channel scale, offset and unit stay editable afterwards |
+| Formula | scale = Vref/(2^N - 1)/G, x 1000 for mV (same convention as the ST LL macro) |
+| New channels | Created with the current default: LSB with scale 1, or the converted scale while a conversion is applied |
+| CSV | The recorder keeps raw Float32 values; the choice (raw or converted) is made at save time with the ADC settings of that moment. Channel table scale/offset are not used. File name suffix `_V`/`_mV` for converted files |
+| Tests | T23-T25: full-scale code equals Vref, mV is 1000x V and gain 2 halves the scale, defaults of new channels |
+
 ## 6. Release for GitHub (2026-12-08): Bilingual Version
 
 This section records the work done to publish the folder on GitHub.
@@ -226,7 +241,7 @@ This section records the work done to publish the folder on GitHub.
 
 | Development name | Repository name |
 |:---|:---|
-| `시리얼데이터뷰어_M2_v12.html` | `viewer/serial_data_viewer_M2_v12.html` |
+| `시리얼데이터뷰어_M2_v12.html` | `viewer/serial_data_viewer_M2_v12.html` (renamed to v13 later) |
 | `시리얼연결테스트_v06.html` | `viewer/serial_connection_test_v06.html` |
 | `viewer_proto_v02/` | `firmware/ko/viewer_proto/` |
 | `viewer_proto_en/` | `firmware/viewer_proto/` |
@@ -273,7 +288,7 @@ This section records the work done to publish the folder on GitHub.
 
 | Item | Result |
 |:---|:---:|
-| Built-in self-test, 22 items (M1 13 + M2 9), in both Korean and English | Pass |
+| Built-in self-test, 25 items (M1 13 + M2 9 + ADC conversion 3), in both Korean and English | Pass |
 | Binary: stream packets (fragments of 1, 7 and 1000 bytes), mixing with text, 3 lost SEQ counted, recovery after a CRC error, recovery of text after noise bytes, frame packets and `@F` lines | Pass |
 | Receiving the same `#names` again keeps the version number; different names are applied | Pass |
 | Two simulator presets running, error line insertion | Pass |
@@ -326,8 +341,8 @@ This section records the work done to publish the folder on GitHub.
 ## 11. How to Resume the Work
 
 1. Read this document and [`detailed_spec.md`](detailed_spec.md) first.
-2. Copy the latest file `viewer/serial_data_viewer_M2_v12.html` to `_v13` and edit it. For the firmware, copy `firmware/viewer_proto/` and edit it.
-3. After editing, run `window.__runSelfTest()` and check that all 22 items pass and that there are no console errors. For the firmware, run the 61 items of `viewer_proto_test.c` on a PC. If both sides are changed, feed the `.bin` files made by the C code to the viewer parser and check that they agree.
+2. Copy the latest file `viewer/serial_data_viewer_M2_v13.html` to `_v14` and edit it. For the firmware, copy `firmware/viewer_proto/` and edit it.
+3. After editing, run `window.__runSelfTest()` and check that all 25 items pass and that there are no console errors. For the firmware, run the 61 items of `viewer_proto_test.c` on a PC. If both sides are changed, feed the `.bin` files made by the C code to the viewer parser and check that they agree.
 4. To find the place to edit, follow the section comments of the code (1. Source, 2. Parser (text and binary), 3. Simulator, 4. Strip panel, 5. Application (App)).
 5. New screen texts are written in Korean first and added to the dictionary `I18N_EN` with their English translation. Labels on graphs are in English.
 6. The version number appears in five places (title, subtitle, credit, About window and the code constant `VERSION_TAG`); change them together.

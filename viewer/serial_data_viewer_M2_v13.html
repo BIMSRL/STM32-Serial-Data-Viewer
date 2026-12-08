@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <!--
-  @file    serial_data_viewer_M2_v12.html
+  @file    serial_data_viewer_M2_v13.html
   @brief   STM32 시리얼 데이터 뷰어(Serial Data Viewer): 텍스트/바이너리 파서, 스트립 패널, 기록
   @author  JeongWhan Lee (KKU-BME)
-  @version M2 v12  (2026-12)
+  @version M2 v13  (2026-12)
 -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>STM32 시리얼 데이터 뷰어 M2 (v12)</title>
+<title>STM32 시리얼 데이터 뷰어 M2 (v13)</title>
 <style>
   /* 흰 배경, 절제된 색상 */
   * { box-sizing: border-box; }
@@ -44,9 +44,10 @@
   .side .shid label { margin-right: 8px; white-space: nowrap; color: #333; }
   .side .srow { position: absolute; left: 4px; right: 4px; border: 1px solid #dde0e5; border-radius: 3px; background: #fff; padding: 3px 6px; font-size: 12px; overflow: hidden; }
   .side .sr1 { display: flex; align-items: center; gap: 5px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side .sr2 input[type=number].tSc { width: 68px; }
   .side .sr2 { margin-top: 3px; display: flex; align-items: center; gap: 3px; color: #555; white-space: nowrap; }
-  .side .sr2 input[type=number] { width: 54px; padding: 1px 3px; font-size: 11.5px; }
-  .side .sr2 input[type=text] { width: 44px; padding: 1px 3px; font-size: 11.5px; }
+  .side .sr2 input[type=number] { width: 40px; padding: 1px 3px; font-size: 11.5px; }
+  .side .sr2 input[type=text] { width: 36px; padding: 1px 3px; font-size: 11.5px; }
   .chtab { display: none; padding: 6px 10px; border-top: 1px solid #dde0e5; background: #fbfbfc; }
   .chtab.open { display: block; }
   .chtab table { border-collapse: collapse; }
@@ -117,7 +118,7 @@
 <header id="bar">
   <button id="btnAbout" style="position:absolute;right:12px;top:8px">About</button>
   <button id="btnLang" style="position:absolute;right:72px;top:8px" title="Switch to English (영어로 전환)">English</button>
-  <div class="titleline">STM32 시리얼 데이터 뷰어 <small>M2 · v12 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)</small></div>
+  <div class="titleline">STM32 시리얼 데이터 뷰어 <small>M2 · v13 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)</small></div>
 
   <span class="grp">
     <span class="gl">시뮬레이터(Simulator)</span>
@@ -148,9 +149,21 @@
     <button id="btnAddPanel">패널 추가</button>
   </span>
 
+  <span class="grp" id="adcGrp">
+    <span class="gl">ADC→전압 변환(ADC to Voltage)</span>
+    <label title="ADC 분해능(bit). 최댓값 코드는 2^N − 1 입니다.">분해능 <select id="adcBits"><option>8</option><option>10</option><option selected>12</option><option>14</option><option>16</option><option>24</option></select> bit</label>
+    <label title="ADC 기준 전압(Vref, 보드의 VDDA). 입력 전압의 상한입니다.">Vref <input type="number" id="adcVref" class="wide" value="3.3" min="0.1" max="100" step="0.1"> V</label>
+    <label title="ADC 앞단의 증폭기 이득. 센서 쪽 전압으로 환산하려면 입력합니다. 증폭기가 없으면 1입니다.">이득 <input type="number" id="adcGain" value="1" min="0.001" max="100000" step="any"></label>
+    <label title="변환 후 표시 단위">단위 <select id="adcUnit"><option value="V" selected>V</option><option value="mV">mV</option></select></label>
+    <button id="btnAdcApply" title="모든 패널의 모든 채널에 배율, 오프셋, 단위를 한 번에 설정합니다">변환 적용</button>
+    <button id="btnAdcReset" title="배율 1, 오프셋 0, 단위 LSB로 되돌립니다">LSB로 복귀</button>
+    <span id="adcInfo" style="color:#666"></span>
+  </span>
+
   <span class="grp">
     <span class="gl">기록(Record)</span>
     <button id="btnRec">기록 시작</button>
+    <label title="CSV에 기록할 값: 원시 ADC 코드(LSB) 또는 변환된 전압">저장 값 <select id="recVal"><option value="raw">원시값(LSB)</option><option value="conv" disabled>변환값(전압)</option></select></label>
     <button id="btnRecSave" disabled>기록 저장(CSV)</button>
     <span id="recInfo" style="color:#666"></span>
     <span id="recCap" title="기록 한도는 저장하는 값의 개수(채널 수 x 표본화율 x 시간)로 정해집니다."></span>
@@ -228,12 +241,12 @@
 </footer>
 
 <footer id="credit">
-  STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v12 · 개발: JeongWhan Lee · KKU-BME · 2026-11
+  STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v13 · 개발: JeongWhan Lee · KKU-BME · 2026-11
 </footer>
 
 <script>
 /**
- * @file    serial_data_viewer_M2_v12.html
+ * @file    serial_data_viewer_M2_v13.html
  * @brief   STM32 시리얼 데이터 뷰어(Serial Data Viewer): 텍스트/바이너리 파서, 스트립 패널, 기록 (스크립트)
  * @author  JeongWhan Lee (KKU-BME)
  */
@@ -365,7 +378,7 @@ const I18N_EN = {
  "이 브라우저에는 Web Serial이 없습니다. 시뮬레이터는 사용할 수 있습니다. 시리얼 연결은 Chrome 또는 Edge 데스크톱이 필요합니다.": "Web Serial is not available in this browser. The simulator still works. Serial connection requires desktop Chrome or Edge.",
  "M2 뷰어 준비 완료. [시뮬레이터 시작]을 눌러 보십시오.": "M2 viewer ready. Press [Start simulator].",
  "STM32 시리얼 데이터 뷰어": "STM32 Serial Data Viewer",
- "M2 · v12 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)": "M2 · v12 · Simulator + text/binary parser + strip panels",
+ "M2 · v13 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)": "M2 · v13 · Simulator + text/binary parser + strip panels",
  "시뮬레이터(Simulator)": "Simulator",
  "정현파 + 잡음 (Sine + Noise)": "Sine + Noise",
  "ECG · PPG · 가속도 (ECG/PPG/Accel)": "ECG / PPG / Accel",
@@ -376,6 +389,36 @@ const I18N_EN = {
  "데이터 지우기": "Clear data",
  "패널 추가": "Add panel",
  "기록(Record)": "Record",
+ "ADC→전압 변환(ADC to Voltage)": "ADC to Voltage",
+ "ADC 분해능(bit). 최댓값 코드는 2^N − 1 입니다.": "ADC resolution (bits). The largest code is 2^N − 1.",
+ "분해능": "Resolution",
+ "ADC 기준 전압(Vref, 보드의 VDDA). 입력 전압의 상한입니다.": "ADC reference voltage (Vref, the board's VDDA). It is the upper limit of the input voltage.",
+ "ADC 앞단의 증폭기 이득. 센서 쪽 전압으로 환산하려면 입력합니다. 증폭기가 없으면 1입니다.": "Gain of an amplifier in front of the ADC. Enter it to convert to the sensor-side voltage. Use 1 if there is no amplifier.",
+ "이득": "Gain",
+ "변환 후 표시 단위": "Display unit after conversion",
+ "단위": "Unit",
+ "변환 적용": "Apply conversion",
+ "모든 패널의 모든 채널에 배율, 오프셋, 단위를 한 번에 설정합니다": "Sets scale, offset and unit of every channel in every panel at once",
+ "LSB로 복귀": "Back to LSB",
+ "배율 1, 오프셋 0, 단위 LSB로 되돌립니다": "Restores scale 1, offset 0 and unit LSB",
+ "CSV에 기록할 값: 원시 ADC 코드(LSB) 또는 변환된 전압": "Values written to the CSV: raw ADC code (LSB) or converted voltage",
+ "저장 값": "Saved values",
+ "원시값(LSB)": "Raw (LSB)",
+ "변환값(전압)": "Converted (voltage)",
+ "변환값(": "Converted (",
+ "Vref와 이득은 0보다 커야 합니다.": "Vref and gain must be greater than 0.",
+ "만점 ": "full scale ",
+ "적용됨": "applied",
+ "미적용": "not applied",
+ "ADC 변환: Vref와 이득은 0보다 커야 합니다.": "ADC conversion: Vref and gain must be greater than 0.",
+ "ADC 변환을 적용했습니다: ": "ADC conversion applied: ",
+ "이득 ": "gain ",
+ "ADC 변환을 해제하고 원시값(LSB)으로 되돌렸습니다.": "ADC conversion cleared; back to raw values (LSB).",
+ "채널, ": "channels, ",
+ "원시값 LSB": "raw LSB",
+ "T23 12 bit 3.3 V: 만점 코드=3.3 V, 1 LSB≈0.806 mV": "T23 12 bit 3.3 V: full-scale code = 3.3 V, 1 LSB ≈ 0.806 mV",
+ "T24 mV는 V의 1000배, 이득 2이면 절반": "T24 mV is 1000x V; gain 2 halves the scale",
+ "T25 새 채널 기본값: 미적용 LSB, 적용 시 변환 배율": "T25 New-channel defaults: LSB when off, converted scale when on",
  "기록 저장(CSV)": "Save recording (CSV)",
  "기록 한도는 저장하는 값의 개수(채널 수 x 표본화율 x 시간)로 정해집니다.": "The recording limit is set by the number of stored values (channels x sampling rate x time).",
  "표본화율(fs)": "Sampling rate (fs)",
@@ -405,7 +448,7 @@ const I18N_EN = {
  "CRC 오류:": "CRC errors:",
  "누락:": "Lost:",
  "화면:": "Display:",
- "STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v12 · 개발: JeongWhan Lee · KKU-BME · 2026-11": "STM32 Serial Data Viewer M2 v12 · Developed by JeongWhan Lee · KKU-BME · 2026-11",
+ "STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v13 · 개발: JeongWhan Lee · KKU-BME · 2026-11": "STM32 Serial Data Viewer M2 v13 · Developed by JeongWhan Lee · KKU-BME · 2026-11",
  "모드": "Mode",
  "스크롤(Roll)": "Roll",
  "스윕(Sweep)": "Sweep",
@@ -468,7 +511,7 @@ function i18nTree(root) {
 function setLang(l, persist) {
   LANG = l;
   document.documentElement.dataset.lang = l; document.documentElement.lang = l;
-  document.title = l === "en" ? "STM32 Serial Data Viewer M2 (v12)" : "STM32 시리얼 데이터 뷰어 M2 (v12)";
+  document.title = l === "en" ? "STM32 Serial Data Viewer M2 (v13)" : "STM32 시리얼 데이터 뷰어 M2 (v13)";
   i18nTree(document.body);
   const b = document.getElementById("btnLang");
   if (b) { b.textContent = l === "en" ? "한국어" : "English"; b.title = l === "en" ? "Switch to Korean" : "Switch to English (영어로 전환)"; }
@@ -918,7 +961,7 @@ class StripPanel {
     this.lastSig = ""; this.w = 0; this.h = 0;
     this._build();
   }
-  ensureCfg(n) { while (this.cfg.length < n) this.cfg.push({ on: true, scale: 1, offset: 0, unit: "counts" }); }
+  ensureCfg(n) { while (this.cfg.length < n) this.cfg.push(this.app.defaultCfg()); }
 
   _build() {
     const el = document.createElement("section");
@@ -998,7 +1041,7 @@ class StripPanel {
       const cf = this.cfg[c];
       h += '<tr data-c="' + c + '"><td><input type="checkbox" class="tOn"' + (cf.on ? " checked" : "") + '></td>' +
         '<td><span class="swatch" style="border-color:' + COLORS[c % COLORS.length] + '"></span> ' + src.chName(c) + '</td>' +
-        '<td><input type="number" class="tSc" value="' + cf.scale + '" step="any"></td>' +
+        '<td><input type="number" class="tSc" value="' + (+cf.scale.toPrecision(6)) + '" step="any"></td>' +
         '<td><input type="number" class="tOf" value="' + cf.offset + '" step="any"></td>' +
         '<td><input type="text" class="tUn" value="' + cf.unit + '"></td>' +
         '<td style="color:#666">표시값 = 원시값 × 배율 + 오프셋</td></tr>';
@@ -1009,7 +1052,7 @@ class StripPanel {
       tr.querySelector(".tOn").onchange = (e) => { this.cfg[c].on = e.target.checked; this.touch(); };
       tr.querySelector(".tSc").onchange = (e) => { const v = +e.target.value; this.cfg[c].scale = isFinite(v) ? v : 1; this.laneRange = []; this.touch(); };
       tr.querySelector(".tOf").onchange = (e) => { const v = +e.target.value; this.cfg[c].offset = isFinite(v) ? v : 0; this.laneRange = []; this.touch(); };
-      tr.querySelector(".tUn").onchange = (e) => { this.cfg[c].unit = e.target.value || "counts"; this.touch(); };
+      tr.querySelector(".tUn").onchange = (e) => { this.cfg[c].unit = e.target.value || this.app.defaultCfg().unit; this.touch(); };
     });
   }
 
@@ -1042,13 +1085,13 @@ class StripPanel {
         '<div class="sr2" title="표시값 = 원시값 × 배율 + 오프셋">×<input type="number" class="tSc" step="any" title="배율(scale)">' +
         '+<input type="number" class="tOf" step="any" title="오프셋(offset)"><input type="text" class="tUn" title="단위(unit)"></div>';
       row.querySelector(".nm").textContent = src.chName(c);
-      row.querySelector(".tSc").value = cf.scale;
+      row.querySelector(".tSc").value = (cf.scale !== 0 && Math.abs(cf.scale) < 0.01) ? cf.scale.toExponential(2) : +cf.scale.toPrecision(4);
       row.querySelector(".tOf").value = cf.offset;
       row.querySelector(".tUn").value = cf.unit;
       row.querySelector(".tOn").onchange = (e) => { cf.on = e.target.checked; this.touch(); };
       row.querySelector(".tSc").onchange = (e) => { const v = +e.target.value; cf.scale = isFinite(v) ? v : 1; this.laneRange = []; this.touch(); };
       row.querySelector(".tOf").onchange = (e) => { const v = +e.target.value; cf.offset = isFinite(v) ? v : 0; this.laneRange = []; this.touch(); };
-      row.querySelector(".tUn").onchange = (e) => { cf.unit = e.target.value || "counts"; this.touch(); };
+      row.querySelector(".tUn").onchange = (e) => { cf.unit = e.target.value || this.app.defaultCfg().unit; this.touch(); };
       this.side.appendChild(row);
       this.sideRows.push(row);
     }
@@ -1373,7 +1416,13 @@ class StripPanel {
 /* =====================================================================
  * 5. 응용 프로그램 (App): 입력 연결, 패널 관리, 상태 표시줄
  * ===================================================================== */
-const VERSION_TAG = "M2 v12";
+const VERSION_TAG = "M2 v13";
+
+/* ADC 코드 → 전압 배율. 마지막 코드(2^N − 1)가 Vref/이득이 되도록 정한다. (ST LL 매크로 __LL_ADC_CALC_DATA_TO_VOLTAGE와 같은 관례)
+ * 표시값 = 코드 × 배율. 단위가 mV이면 1000배 한다. */
+function adcScaleOf(bits, vref, gain, unit) {
+  return vref / (Math.pow(2, bits) - 1) / gain * (unit === "mV" ? 1000 : 1);
+}
 function stampOf(d, pretty) {
   const p = (n) => String(n).padStart(2, "0");
   const ymd = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()), hms = p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
@@ -1390,6 +1439,62 @@ const app = {
   // 기록기(Recorder): 화면 버퍼(125 s)와 별개로, 시작부터 정지까지의 모든 표본을 보관한다.
   rec: { on: false, n: 0, chunks: [], cur: null, curN: 0, nch: 0, fs: 0, names: [], t0: null, saved: true },
   REC_ROWS: 8192, REC_MAX_FLOATS: 8 * 1000 * 3600,    // 8채널 x 1 kHz x 1시간 = 2880만 값 (약 115 MB)
+  // ADC→전압 변환 설정. on이 true이면 새 채널의 기본 배율, 단위가 변환값으로 정해진다.
+  adc: { on: false, bits: 12, vref: 3.3, gain: 1, unit: "V" },
+  adcScale(a) { a = a || this.adc; return adcScaleOf(a.bits, a.vref, a.gain, a.unit); },
+  defaultCfg() { return this.adc.on ? { on: true, scale: this.adcScale(), offset: 0, unit: this.adc.unit } : { on: true, scale: 1, offset: 0, unit: "LSB" }; },
+  adcRead() {
+    const bits = +$("adcBits").value, vref = +$("adcVref").value, gain = +$("adcGain").value, unit = $("adcUnit").value;
+    if (!(vref > 0) || !(gain > 0)) return null;
+    return { on: true, bits, vref, gain, unit };
+  },
+  adcUI() {
+    const a = this.adcRead(), info = $("adcInfo");
+    if (!a) { info.textContent = _T("Vref와 이득은 0보다 커야 합니다."); info.style.color = "#c0392b"; }
+    else {
+      const lsb = adcScaleOf(a.bits, a.vref, a.gain, "mV");
+      info.textContent = "1 LSB = " + (+lsb.toPrecision(4)) + " mV · " + _T("만점 ") + (+(a.vref / a.gain).toPrecision(4)) + " V · " + (this.adc.on ? _T("적용됨") : _T("미적용"));
+      info.style.color = this.adc.on ? "#2e7d32" : "#666";
+    }
+    const sel = $("recVal"), opt = sel.querySelector('option[value="conv"]');
+    opt.disabled = !this.adc.on;
+    if (!this.adc.on && sel.value === "conv") sel.value = "raw";
+    opt.textContent = this.adc.on ? _T("변환값(") + this.adc.unit + ")" : _T("변환값(전압)");
+  },
+  // 모든 패널, 모든 채널에 배율/오프셋/단위를 설정한다. 고정 Y 범위 패널은 0 ~ 만점으로 맞춘다.
+  applyAdc() {
+    const a = this.adcRead();
+    if (!a) { this.adcUI(); this.log(_T("ADC 변환: Vref와 이득은 0보다 커야 합니다."), "warn"); return; }
+    this.adc = a;
+    const sc = this.adcScale();
+    this.panels.forEach((p) => {
+      p.ensureCfg(this.src.nch);
+      p.cfg.forEach((cf) => { cf.scale = sc; cf.offset = 0; cf.unit = a.unit; });
+      if (!p.yAuto) {
+        p.yMin = 0; p.yMax = +(a.vref / a.gain * (a.unit === "mV" ? 1000 : 1)).toPrecision(6);
+        const lo = p.el.querySelector(".nYMin"), hi = p.el.querySelector(".nYMax");
+        lo.value = p.yMin; hi.value = p.yMax; lo.step = hi.step = "any";
+      }
+      p.laneRange = []; p.rebuildTable(true); p.rebuildSide(true); p.touch();
+    });
+    this.adcUI();
+    this.log(_T("ADC 변환을 적용했습니다: ") + a.bits + " bit, Vref " + a.vref + " V, " + _T("이득 ") + a.gain + " → " + a.unit + " (1 LSB = " + (+adcScaleOf(a.bits, a.vref, a.gain, "mV").toPrecision(4)) + " mV)", "ok");
+  },
+  resetAdc() {
+    this.adc.on = false;
+    this.panels.forEach((p) => {
+      p.ensureCfg(this.src.nch);
+      p.cfg.forEach((cf) => { cf.scale = 1; cf.offset = 0; cf.unit = "LSB"; });
+      if (!p.yAuto) {
+        p.yMin = -1000; p.yMax = 5000;
+        const lo = p.el.querySelector(".nYMin"), hi = p.el.querySelector(".nYMax");
+        lo.value = p.yMin; hi.value = p.yMax; lo.step = hi.step = "100";
+      }
+      p.laneRange = []; p.rebuildTable(true); p.rebuildSide(true); p.touch();
+    });
+    this.adcUI();
+    this.log(_T("ADC 변환을 해제하고 원시값(LSB)으로 되돌렸습니다."), "info");
+  },
   panels: [],
   panelSeq: 0,
   paused: false,
@@ -1462,7 +1567,7 @@ const app = {
     $("btnPause").textContent = this.paused ? _T("재개") : _T("일시정지");
     $("btnSim").textContent = this.sim && this.sim.running ? _T("시뮬레이터 정지") : _T("시뮬레이터 시작");
     $("btnSerial").textContent = this.port ? _T("연결 해제") : _T("연결");
-    this.recUI();
+    this.recUI(); this.adcUI();
     this.panels.forEach((p) => { p.rebuildTable(true); p.rebuildSide(true); p.touch(); });
     this.logDirty = true; this.updateStatus(); this.updateReview();
   },
@@ -1510,23 +1615,25 @@ const app = {
     const r = this.rec;
     if (r.n === 0) { this.log(_T("저장할 기록이 없습니다."), "warn"); return; }
     this.refreshRecNames();
+    const conv = $("recVal").value === "conv" && this.adc.on;     // 변환값 저장 여부
+    const sc = conv ? this.adcScale() : 1;
     const dec = Math.min(9, Math.max(3, Math.ceil(Math.log10(r.fs)) + 3));
-    const parts = ["t_s," + r.names.join(",") + "\r\n"];
+    const parts = ["t_s," + r.names.map((n) => n + " [" + (conv ? this.adc.unit : "LSB") + "]").join(",") + "\r\n"];
     let i = 0;
     for (let k = 0; k < r.chunks.length; k++) {
       const ch = r.chunks[k], rows = (k === r.chunks.length - 1) ? r.curN : this.REC_ROWS;
       const lines = new Array(rows);
       for (let j = 0; j < rows; j++, i++) {
         let line = (i / r.fs).toFixed(dec);
-        for (let c = 0; c < r.nch; c++) line += "," + (+ch[j * r.nch + c].toPrecision(7));
+        for (let c = 0; c < r.nch; c++) line += "," + (+(ch[j * r.nch + c] * sc).toPrecision(7));
         lines[j] = line;
       }
       parts.push(lines.join("\r\n") + "\r\n");
     }
-    const name = "serial_record_" + stampOf(r.t0, false) + "_" + r.fs + "Hz.csv";
+    const name = "serial_record_" + stampOf(r.t0, false) + "_" + r.fs + "Hz" + (conv ? "_" + this.adc.unit : "") + ".csv";
     downloadBlob(new Blob(parts, { type: "text/csv" }), name);
     r.saved = true;
-    this.log(_T("기록을 저장했습니다: ") + name + " (" + r.n + _T("행, ") + r.nch + _T("채널)"), "ok");
+    this.log(_T("기록을 저장했습니다: ") + name + " (" + r.n + _T("행, ") + r.nch + _T("채널, ") + (conv ? this.adc.unit : _T("원시값 LSB")) + ")", "ok");
     this.recUI();
   },
   fmtDur(sec) {
@@ -1811,6 +1918,16 @@ function runSelfTest() {
     feedRaw(r, cat(mkPkt(2, body), enc.encode("@F,0,5,1,2,0,0.5,2,7,8\n")), 6);
     ok(_T("T20 프레임 패킷+@F 줄"), r.frames.length === 2 && r.frames[0].y[2] === 3.5 && r.frames[0].dx === 0.5 && r.frames[1].fid === 5 && r.frames[1].y[1] === 8 && r.parser.stats.errors === 0, JSON.stringify(r.parser.stats)); }
 
+  // T23~T25: ADC 코드 -> 전압 변환식
+  { const sc = adcScaleOf(12, 3.3, 1, "V");
+    ok(_T("T23 12 bit 3.3 V: 만점 코드=3.3 V, 1 LSB≈0.806 mV"), Math.abs(4095 * sc - 3.3) < 1e-12 && Math.abs(sc * 1000 - 0.80586) < 1e-4, "scale=" + sc); }
+  { const a = adcScaleOf(16, 3.3, 1, "V"), b = adcScaleOf(16, 3.3, 1, "mV"), g = adcScaleOf(12, 3.3, 2, "V");
+    ok(_T("T24 mV는 V의 1000배, 이득 2이면 절반"), Math.abs(b / a - 1000) < 1e-9 && Math.abs(adcScaleOf(12, 3.3, 1, "V") / g - 2) < 1e-12 && Math.abs(65535 * a - 3.3) < 1e-12, a + " " + b + " " + g); }
+  { const keep = { on: app.adc.on, bits: app.adc.bits, vref: app.adc.vref, gain: app.adc.gain, unit: app.adc.unit };
+    app.adc = { on: false, bits: 12, vref: 3.3, gain: 1, unit: "V" }; const d0 = app.defaultCfg();
+    app.adc = { on: true, bits: 10, vref: 5, gain: 1, unit: "mV" }; const d1 = app.defaultCfg();
+    app.adc = keep;
+    ok(_T("T25 새 채널 기본값: 미적용 LSB, 적용 시 변환 배율"), d0.scale === 1 && d0.unit === "LSB" && d1.unit === "mV" && Math.abs(d1.scale - 5000 / 1023) < 1e-12, JSON.stringify([d0, d1])); }
   const pass = results.filter((x) => x.pass).length;
   return { pass, total: results.length, results };
 }
@@ -1828,6 +1945,9 @@ function runSelfTest() {
   $("btnRec").onclick = () => (app.rec.on ? app.stopRec() : app.startRec());
   $("btnRecSave").onclick = () => app.saveRec();
   app.recUI();
+  $("btnAdcApply").onclick = () => app.applyAdc();
+  $("btnAdcReset").onclick = () => app.resetAdc();
+  ["adcBits", "adcVref", "adcGain", "adcUnit"].forEach((id) => { $(id).oninput = () => app.adcUI(); $(id).onchange = () => app.adcUI(); });
   $("btnClear").onclick = () => { app.resetData(); app.sim.parser = app.parser; if (app.sim.running) app.stopSim(); app.log(_T("데이터를 지웠습니다."), "info"); };
   $("btnAddPanel").onclick = () => app.addPanel("roll", "stack");
   $("btnLogClear").onclick = () => { app.logLines = []; app.logDirty = true; };
@@ -1848,6 +1968,7 @@ function runSelfTest() {
   // 기본 패널 2개: 스크롤(채널별 개별 창)과 스윕(한 창에 겹침)
   app.addPanel("roll", "stack");
   app.addPanel("sweep", "overlay");
+  app.adcUI();
 
   if (!("serial" in navigator)) {
     app.log(_T("이 브라우저에는 Web Serial이 없습니다. 시뮬레이터는 사용할 수 있습니다. 시리얼 연결은 Chrome 또는 Edge 데스크톱이 필요합니다."), "warn");
@@ -1872,7 +1993,7 @@ function runSelfTest() {
   <div class="aboutCard">
     <div class="atitle" id="aboutTitle">STM32 시리얼 데이터 뷰어</div>
     <div class="l-ko">
-    <div class="aver">Serial Data Viewer · M2 v12 · 시뮬레이터 + 텍스트/바이너리 파서 + 스트림 패널</div>
+    <div class="aver">Serial Data Viewer · M2 v13 · 시뮬레이터 + 텍스트/바이너리 파서 + 스트림 패널</div>
 
     <h3>개발 언어와 기술 (Languages &amp; Technologies)</h3>
     <table>
@@ -1889,14 +2010,21 @@ function runSelfTest() {
       <tr><td>펌웨어 연동 (예정)</td><td>C 언어 (STM32 HAL) - 개발 단계 M5에서 제공</td></tr>
     </table>
 
+    <h3>ADC 코드의 전압 변환 (ADC Code to Voltage)</h3>
+    <div>ADC가 출력하는 정수를 원시 ADC 코드(raw ADC code)라 하며, 단위는 <b>LSB</b>(Least Significant Bit)로 표시합니다. "분해능, Vref, 이득, 단위"를 입력하고 [변환 적용]을 누르면 모든 패널, 모든 채널의 배율(scale), 오프셋(offset), 단위(unit)가 한 번에 설정됩니다. 채널별 값은 이후에도 채널 설정 표에서 따로 고칠 수 있습니다.</div>
+    <div class="fml">배율 = <i>V<sub>ref</sub></i> / (2<sup><i>N</i></sup> − 1) / <i>G</i> &nbsp;&nbsp; (단위가 mV이면 × 1000)<br>
+표시값 = 원시값 × 배율 + 오프셋</div>
+    <div class="fnote"><i>N</i>은 분해능(bit), <i>V<sub>ref</sub></i>는 기준 전압(V), <i>G</i>는 ADC 앞단 증폭기의 이득입니다. 증폭기가 없으면 <i>G</i> = 1이며, 이때 표시값은 ADC 입력 전압입니다. 마지막 코드(2<sup><i>N</i></sup> − 1)가 <i>V<sub>ref</sub></i>/<i>G</i>가 되도록 정하며(ST의 LL 매크로와 같은 관례), 2<sup><i>N</i></sup>로 나누는 방식과는 약 0.02 % 차이(12 bit)가 납니다. 예: 12 bit, 3.3 V이면 1 LSB ≈ 0.806 mV입니다. 고정 Y 범위를 쓰는 패널은 0 ~ <i>V<sub>ref</sub></i>/<i>G</i>로 맞춥니다. [LSB로 복귀]는 배율 1, 오프셋 0, 단위 LSB로 되돌립니다.</div>
+    <div class="fnote">CSV 기록의 "저장 값"에서 원시값(LSB)과 변환값을 고를 수 있습니다. 기록기는 항상 원시값을 보관하므로 저장하는 시점에 선택해도 되며, 변환값은 저장 시점의 ADC 변환 설정(분해능, Vref, 이득, 단위)으로 계산합니다. 채널 설정 표의 배율/오프셋은 CSV에 반영되지 않습니다. 열 이름 뒤에 [LSB] 또는 [V]처럼 단위가 붙습니다.</div>
+
     <h3>시뮬레이터 신호 발생식 (Simulator Signal Equations)</h3>
-    <div class="fnote">표본 번호 <i>n</i>, 표본화율 <i>f<sub>s</sub></i>에서 시각은 <i>t</i> = <i>n</i>/<i>f<sub>s</sub></i>입니다. 값은 반올림한 정수(counts)이며, 한 줄에 쉼표로 구분하여 텍스트로 송신합니다. <i>η</i>는 화면의 "잡음" 입력값(잡음 세기 배율, 무차원)이고, <i>g</i>는 평균 0, 표준편차 1인 가우시안 난수(Gaussian random number)입니다.</div>
+    <div class="fnote">표본 번호 <i>n</i>, 표본화율 <i>f<sub>s</sub></i>에서 시각은 <i>t</i> = <i>n</i>/<i>f<sub>s</sub></i>입니다. 값은 반올림한 정수(원시 ADC 코드, LSB)이며, 한 줄에 쉼표로 구분하여 텍스트로 송신합니다. <i>η</i>는 화면의 "잡음" 입력값(잡음 세기 배율, 무차원)이고, <i>g</i>는 평균 0, 표준편차 1인 가우시안 난수(Gaussian random number)입니다.</div>
 
     <div><b>① 정현파 + 잡음 (Sine + Noise)</b> · 입력 <i>f</i> (Hz)</div>
     <div class="fml">SINE&nbsp; = 2048 + 1500·sin(2π<i>f</i>·<i>t</i>)<br>
 NOISY = 2048 + 1500·sin(2π<i>f</i>·<i>t</i>) + <i>η</i>·200·<i>g</i><br>
 MIX&nbsp;&nbsp; = 2048 + 1000·sin(2π<i>f</i>·<i>t</i>) + 500·sin(2π·50·<i>t</i>)</div>
-    <div class="fnote">MIX의 50 Hz 성분은 전원 간섭(power-line interference)을 흉내 낸 것이며 <i>η</i>와 무관합니다. 기본값 <i>η</i> = 0.3이면 NOISY의 잡음 표준편차는 60 counts입니다.</div>
+    <div class="fnote">MIX의 50 Hz 성분은 전원 간섭(power-line interference)을 흉내 낸 것이며 <i>η</i>와 무관합니다. 기본값 <i>η</i> = 0.3이면 NOISY의 잡음 표준편차는 60 LSB입니다.</div>
 
     <div><b>② ECG · PPG · 가속도 (ECG · PPG · Accelerometer)</b> · 심박수 72 bpm</div>
     <div class="fml">ECG = 2048 + 900·<i>e</i>(<i>t</i>) + 40·sin(2π·0.25·<i>t</i>) + <i>η</i>·(10·<i>g</i> + 25·sin(2π·50·<i>t</i>))<br>
@@ -1916,7 +2044,7 @@ AX&nbsp; = 38.4·sin(2π·1.7·<i>t</i>)·(0.5 + 0.5·sin(2π·0.1·<i>t</i>)) +
 
     </div>
     <div class="l-en">
-    <div class="aver">Serial Data Viewer · M2 v12 · Simulator + text/binary parser + strip panels</div>
+    <div class="aver">Serial Data Viewer · M2 v13 · Simulator + text/binary parser + strip panels</div>
 
     <h3>Languages &amp; Technologies</h3>
     <table>
@@ -1933,14 +2061,21 @@ AX&nbsp; = 38.4·sin(2π·1.7·<i>t</i>)·(0.5 + 0.5·sin(2π·0.1·<i>t</i>)) +
       <tr><td>Firmware link</td><td>C language (STM32 HAL), library <code>viewer_proto</code></td></tr>
     </table>
 
+    <h3>ADC Code to Voltage</h3>
+    <div>The integer the ADC outputs is the raw ADC code, shown in <b>LSB</b> (Least Significant Bit). Enter "Resolution, Vref, Gain, Unit" and press [Apply conversion] to set the scale, offset and unit of every channel in every panel at once. Per-channel values can still be edited afterwards in the channel settings table.</div>
+    <div class="fml">scale = <i>V<sub>ref</sub></i> / (2<sup><i>N</i></sup> − 1) / <i>G</i> &nbsp;&nbsp; (× 1000 if the unit is mV)<br>
+displayed value = raw × scale + offset</div>
+    <div class="fnote"><i>N</i> is the resolution (bits), <i>V<sub>ref</sub></i> the reference voltage (V) and <i>G</i> the gain of any amplifier in front of the ADC. Without an amplifier <i>G</i> = 1 and the displayed value is the ADC input voltage. The last code (2<sup><i>N</i></sup> − 1) maps to <i>V<sub>ref</sub></i>/<i>G</i> (same convention as ST's LL macro); dividing by 2<sup><i>N</i></sup> instead would differ by about 0.02 % at 12 bits. Example: 12 bits and 3.3 V give 1 LSB ≈ 0.806 mV. Panels with a fixed Y range are set to 0 to <i>V<sub>ref</sub></i>/<i>G</i>. [Back to LSB] restores scale 1, offset 0 and unit LSB.</div>
+    <div class="fnote">With "Saved values" in the CSV recording you can choose raw (LSB) or converted values. The recorder always keeps raw values, so the choice can be made at save time; converted values are computed with the ADC conversion settings (resolution, Vref, gain, unit) at that moment. The scale/offset in the channel settings table are not applied to the CSV. The unit is appended to each column name, such as [LSB] or [V].</div>
+
     <h3>Simulator Signal Equations</h3>
-    <div class="fnote">For sample number <i>n</i> and sampling rate <i>f<sub>s</sub></i>, the time is <i>t</i> = <i>n</i>/<i>f<sub>s</sub></i>. Values are rounded integers (counts) sent as comma-separated text lines. <i>η</i> is the "Noise" input on screen (noise scale factor, dimensionless) and <i>g</i> is a Gaussian random number with mean 0 and standard deviation 1.</div>
+    <div class="fnote">For sample number <i>n</i> and sampling rate <i>f<sub>s</sub></i>, the time is <i>t</i> = <i>n</i>/<i>f<sub>s</sub></i>. Values are rounded integers (raw ADC codes, LSB) sent as comma-separated text lines. <i>η</i> is the "Noise" input on screen (noise scale factor, dimensionless) and <i>g</i> is a Gaussian random number with mean 0 and standard deviation 1.</div>
 
     <div><b>① Sine + Noise</b> · input <i>f</i> (Hz)</div>
     <div class="fml">SINE&nbsp; = 2048 + 1500·sin(2π<i>f</i>·<i>t</i>)<br>
 NOISY = 2048 + 1500·sin(2π<i>f</i>·<i>t</i>) + <i>η</i>·200·<i>g</i><br>
 MIX&nbsp;&nbsp; = 2048 + 1000·sin(2π<i>f</i>·<i>t</i>) + 500·sin(2π·50·<i>t</i>)</div>
-    <div class="fnote">The 50 Hz component of MIX imitates power-line interference and does not depend on <i>η</i>. With the default <i>η</i> = 0.3, the noise standard deviation of NOISY is 60 counts.</div>
+    <div class="fnote">The 50 Hz component of MIX imitates power-line interference and does not depend on <i>η</i>. With the default <i>η</i> = 0.3, the noise standard deviation of NOISY is 60 LSB.</div>
 
     <div><b>② ECG · PPG · Accelerometer</b> · heart rate 72 bpm</div>
     <div class="fml">ECG = 2048 + 900·<i>e</i>(<i>t</i>) + 40·sin(2π·0.25·<i>t</i>) + <i>η</i>·(10·<i>g</i> + 25·sin(2π·50·<i>t</i>))<br>

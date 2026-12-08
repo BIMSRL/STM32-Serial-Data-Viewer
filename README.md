@@ -19,7 +19,7 @@ A single-file, no-install **web viewer** that plots signals sent by an STM32 mic
 ```text
 .
 ├── viewer/
-│   ├── serial_data_viewer_M2_v12.html      # the viewer (simulator, text + binary parser)
+│   ├── serial_data_viewer_M2_v13.html      # the viewer (simulator, text + binary parser)
 │   └── serial_connection_test_v06.html     # minimal Web Serial connection test page
 ├── firmware/
 │   ├── viewer_proto/                       # C library, English comments
@@ -34,7 +34,7 @@ A single-file, no-install **web viewer** that plots signals sent by an STM32 mic
 
 ### 1. Try the viewer without hardware
 
-1. Open `viewer/serial_data_viewer_M2_v12.html` in any recent browser.
+1. Open `viewer/serial_data_viewer_M2_v13.html` in any recent browser.
 2. Start the built-in simulator (sine + noise, or an ECG/PPG-like preset) and watch the strip chart.
 3. Use the **EN/KO** button in the corner to switch the language. You can also force it with `?lang=en` or `?lang=ko` in the URL.
 

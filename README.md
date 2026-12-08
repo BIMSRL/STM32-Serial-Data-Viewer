@@ -8,6 +8,10 @@ A single-file, no-install **web viewer** that plots signals sent by an STM32 mic
 - **Firmware library:** standard C99 core (hardware independent, testable on a PC) plus an STM32 HAL UART layer (DMA or blocking).
 - **Protocol:** human-readable text lines, or compact binary packets with CRC-16 and loss counting. Both can be mixed on one connection.
 
+![Serial Data Viewer showing simulated ECG, PPG and acceleration signals in Roll and Sweep strip panels](images/viewer_en.png)
+
+*Viewer M2 v12 running the built-in ECG / PPG / Accel simulator: a Roll panel with one lane per channel (top) and a Sweep panel with all channels overlaid (bottom).*
+
 > **Status.** Verified with the built-in simulator, a mock serial port and packets generated on a PC. **It has not yet been tested on a real STM32 board.** The frame (spectrum) display of the viewer is not implemented yet. See [`docs/en/revision_history.md`](docs/en/revision_history.md).
 
 ## Repository layout

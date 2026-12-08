@@ -1,0 +1,7 @@
+.DS_Store
+*.o
+*.out
+vp_test
+out_text.txt
+out_stream.bin
+out_frame.bin

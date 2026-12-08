@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<!--
+  @file    serial_data_viewer_M2_v12.html
+  @brief   STM32 시리얼 데이터 뷰어(Serial Data Viewer): 텍스트/바이너리 파서, 스트립 패널, 기록
+  @author  JeongWhan Lee (KKU-BME)
+  @version M2 v12  (2026-12)
+-->
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STM32 시리얼 데이터 뷰어 M2 (v12)</title>
+<style>
+  /* 흰 배경, 절제된 색상 */
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-size: 13px; color: #222; background: #fff; display: flex; flex-direction: column; }
+  header#bar { position: sticky; top: 0; z-index: 5; background: #f6f7f9; border-bottom: 1px solid #c8ccd2; padding: 6px 12px; }
+  .titleline { font-weight: bold; font-size: 22px; letter-spacing: -0.3px; margin: 2px 0 6px; }
+  .titleline small { font-weight: normal; font-size: 12.5px; color: #666; margin-left: 12px; letter-spacing: 0; }
+  .grp { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 0; margin-right: 10px; border-right: 1px solid #d5d8dd; flex-wrap: wrap; }
+  .grp:last-child { border-right: none; }
+  .grp .gl { color: #555; font-weight: bold; }
+  button, select, input { font: inherit; font-size: 12.5px; }
+  button { padding: 3px 10px; border: 1px solid #8a8f98; background: #fff; border-radius: 3px; cursor: pointer; }
+  button:hover:not(:disabled) { background: #eef1f6; }
+  button:disabled { color: #aaa; cursor: default; }
+  button.on { background: #dfe9f7; border-color: #3b6db3; }
+  input[type=number] { width: 66px; padding: 2px 4px; }
+  input.wide { width: 82px; }
+  select { padding: 2px 4px; }
+  main#panels { flex: 1; overflow-y: auto; padding: 10px 12px 6px; }
+  .panel { border: 1px solid #c8ccd2; border-radius: 4px; margin-bottom: 12px; background: #fff; }
+  .phead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 5px 8px; background: #f6f7f9; border-bottom: 1px solid #dde0e5; font-size: 12.5px; }
+  .phead label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .phead .sp { flex: 1; }
+  .cvwrap { position: relative; display: flex; height: 320px; min-height: 150px; resize: vertical; overflow: hidden; background: #fff; }
+  .cvbox { position: relative; flex: 1 1 auto; min-width: 0; }
+  .cvbox canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  /* 채널별 개별 창(Stack)에서는 각 그래프 왼쪽에 채널 설정을 둔다 */
+  .side { display: none; position: relative; flex: 0 0 204px; border-right: 1px solid #dde0e5; background: #fbfbfc; overflow: hidden; }
+  .panel.stackside .side { display: block; }
+  .side .shead { position: absolute; left: 0; right: 0; top: 0; height: 44px; padding: 5px 8px; font-size: 11px; color: #666; line-height: 1.35; overflow: hidden; }
+  .side .shid label { margin-right: 8px; white-space: nowrap; color: #333; }
+  .side .srow { position: absolute; left: 4px; right: 4px; border: 1px solid #dde0e5; border-radius: 3px; background: #fff; padding: 3px 6px; font-size: 12px; overflow: hidden; }
+  .side .sr1 { display: flex; align-items: center; gap: 5px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side .sr2 { margin-top: 3px; display: flex; align-items: center; gap: 3px; color: #555; white-space: nowrap; }
+  .side .sr2 input[type=number] { width: 54px; padding: 1px 3px; font-size: 11.5px; }
+  .side .sr2 input[type=text] { width: 44px; padding: 1px 3px; font-size: 11.5px; }
+  .chtab { display: none; padding: 6px 10px; border-top: 1px solid #dde0e5; background: #fbfbfc; }
+  .chtab.open { display: block; }
+  .chtab table { border-collapse: collapse; }
+  .chtab th { text-align: left; font-weight: bold; color: #555; padding: 2px 10px 2px 0; }
+  .chtab td { padding: 2px 10px 2px 0; }
+  .chtab input[type=number] { width: 74px; }
+  .chtab input[type=text] { width: 70px; }
+  .swatch { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; }
+  footer#status { border-top: 1px solid #c8ccd2; background: #f6f7f9; padding: 4px 12px; font-size: 12px; color: #333; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+  footer#status b { font-variant-numeric: tabular-nums; }
+  .err b { color: #b3261e; }
+  #logbox { border-top: 1px solid #c8ccd2; background: #fff; }
+  #logbox summary { cursor: pointer; padding: 3px 12px; background: #f6f7f9; font-weight: bold; color: #444; }
+  #logbox .logtools { padding: 3px 12px; }
+  pre#log { margin: 0; height: 120px; overflow: auto; padding: 4px 12px; font-family: Consolas, Menlo, monospace; font-size: 12px; background: #fcfcfd; white-space: pre-wrap; word-break: break-all; }
+  .lv-warn { color: #9a6700; } .lv-err { color: #b3261e; } .lv-ok { color: #1a7f37; } .lv-info { color: #444; }
+
+
+  /* 숫자 자리수가 바뀌어도 오른쪽 문구가 움직이지 않도록 칸 폭을 고정한다 */
+  footer#status b { display: inline-block; vertical-align: bottom; text-align: right; font-variant-numeric: tabular-nums; }
+  #stBps { min-width: 7ch; }   /* 최대 약 9,999,999 B/s (921600 baud는 약 92,000 B/s) */
+  #stSps { min-width: 7ch; }
+  #stErr, #stLog, #stFrm { min-width: 7ch; }
+  #stFps { min-width: 3ch; }
+  footer#status b#stInput, footer#status b#stCh, footer#status b#stFs, footer#status b#stBuf { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #stInput { width: 11.5em; }  #stCh { width: 15em; }  #stFs { width: 8.5em; }  #stBuf { width: 7.5em; }
+  #fsOrigin { display: inline-block; min-width: 9.5em; }
+  #btnRec { min-width: 6.4em; }  #btnRec.on { color: #c0392b; border-color: #c0392b; font-weight: bold; }
+  #review { margin-top: 5px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+  #review .gl { font-weight: bold; color: #444; margin-right: 2px; }
+  #rvSlider { flex: 1 1 auto; min-width: 160px; }
+  #rvInfo { display: inline-block; min-width: 19em; text-align: right; font-variant-numeric: tabular-nums; color: #555; }
+  #rvInfo.on { color: #c0392b; font-weight: bold; }
+  #recInfo { display: inline-block; min-width: 17em; font-variant-numeric: tabular-nums; }
+  #recCap { display: inline-block; font-size: 11.5px; color: #555; line-height: 1.35; vertical-align: middle; }
+  #recCap b { color: #1f4e9c; }
+  #btnSim { min-width: 9.8em; }  #btnSerial { min-width: 6.6em; }  #btnPause { min-width: 6.4em; }
+  /* About 안내 창(splash) */
+  #btnAbout { font-weight: bold; }
+  #aboutOv { position: fixed; inset: 0; z-index: 100; background: rgba(30, 34, 40, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #aboutOv[hidden] { display: none; }
+  .aboutCard { background: #fff; width: min(620px, 100%); max-height: 92vh; overflow: auto; border-radius: 8px; border: 1px solid #c8ccd2; box-shadow: 0 8px 30px rgba(0,0,0,0.25); padding: 22px 28px 18px; color: #222; font-size: 13.5px; line-height: 1.55; }
+  .aboutCard .atitle { font-size: 24px; font-weight: bold; letter-spacing: -0.4px; }
+  .aboutCard .aver { color: #666; margin: 2px 0 14px; font-size: 13px; }
+  .aboutCard h3 { font-size: 14px; margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #dde0e5; color: #1f4e9c; }
+  .aboutCard table { border-collapse: collapse; width: 100%; }
+  .aboutCard td { padding: 3px 10px 3px 0; vertical-align: top; }
+  .aboutCard td:first-child { width: 38%; color: #555; }
+  .aboutCard .fml { font-family: Consolas, "Courier New", monospace; font-size: 12.5px; background: #f6f7f9; border: 1px solid #e3e5e9; border-radius: 3px; padding: 5px 9px; margin: 4px 0; overflow-x: auto; }
+  .aboutCard .fnote { color: #555; font-size: 12.5px; margin: 2px 0 6px; }
+  .aboutCard .acredit { font-weight: bold; }
+  .aboutCard .abtns { text-align: right; margin-top: 16px; }
+  footer#credit { border-top: 1px solid #d5d8dd; background: #fff; padding: 5px 12px; font-size: 11.5px; color: #666; text-align: center; }
+  #help { border-top: 1px solid #c8ccd2; background: #fff; }
+  #help summary { cursor: pointer; padding: 3px 12px; background: #f6f7f9; font-weight: bold; color: #444; }
+  #help .hbody { padding: 6px 14px 10px; font-size: 12.5px; max-height: 220px; overflow: auto; }
+  #help table { border-collapse: collapse; margin: 4px 0; }
+  #help td, #help th { border: 1px solid #d5d8dd; padding: 2px 8px; text-align: left; }
+  code { background: #f1f2f4; padding: 0 3px; border-radius: 2px; font-family: Consolas, Menlo, monospace; }
+  /* 한국어/영어 이중 블록: html[data-lang]으로 전환한다 */
+  .l-en { display: none; }
+  html[data-lang="en"] .l-ko { display: none; }
+  html[data-lang="en"] .l-en { display: block; }
+</style>
+</head>
+<body>
+
+<header id="bar">
+  <button id="btnAbout" style="position:absolute;right:12px;top:8px">About</button>
+  <button id="btnLang" style="position:absolute;right:72px;top:8px" title="Switch to English (영어로 전환)">English</button>
+  <div class="titleline">STM32 시리얼 데이터 뷰어 <small>M2 · v12 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)</small></div>
+
+  <span class="grp">
+    <span class="gl">시뮬레이터(Simulator)</span>
+    <select id="simPreset">
+      <option value="sine">정현파 + 잡음 (Sine + Noise)</option>
+      <option value="bio">ECG · PPG · 가속도 (ECG/PPG/Accel)</option>
+    </select>
+    <label>f <input type="number" id="simF" value="5" min="0.1" max="2000" step="0.5"> Hz</label>
+    <label>fs <input type="number" id="simFs" value="500" min="20" max="1000" step="10"> Hz</label>
+    <label>잡음 <input type="number" id="simNoise" value="0.3" min="0" max="3" step="0.1"></label>
+    <label><input type="checkbox" id="simInject"> 오류 줄 삽입</label>
+    <button id="btnSim">시뮬레이터 시작</button>
+  </span>
+
+  <span class="grp">
+    <span class="gl">시리얼(Web Serial)</span>
+    <select id="baud">
+      <option>9600</option><option>38400</option><option>57600</option>
+      <option selected>115200</option><option>230400</option><option>460800</option><option>921600</option>
+    </select>
+    <button id="btnSerial">연결</button>
+  </span>
+
+  <span class="grp">
+    <span class="gl">표시(Display)</span>
+    <button id="btnPause">일시정지</button>
+    <button id="btnClear">데이터 지우기</button>
+    <button id="btnAddPanel">패널 추가</button>
+  </span>
+
+  <span class="grp">
+    <span class="gl">기록(Record)</span>
+    <button id="btnRec">기록 시작</button>
+    <button id="btnRecSave" disabled>기록 저장(CSV)</button>
+    <span id="recInfo" style="color:#666"></span>
+    <span id="recCap" title="기록 한도는 저장하는 값의 개수(채널 수 x 표본화율 x 시간)로 정해집니다."></span>
+  </span>
+
+  <span class="grp">
+    <span class="gl">표본화율(fs)</span>
+    <label>수동 <input type="number" id="fsManual" class="wide" value="500" min="1" max="1000" step="10"> Hz</label>
+    <span id="fsOrigin" style="color:#666"></span>
+  </span>
+
+  <span class="grp">
+    <button id="btnSelfTest">자체 시험(Self-test)</button>
+  </span>
+  <div id="review">
+    <span class="gl">지난 구간 보기(Review)</span>
+    <button id="rvPage1" title="한 화면 길이만큼 과거로 이동합니다">◀ 한 화면</button>
+    <button id="rvSec1" title="1초 과거로 이동합니다">◀ 1 s</button>
+    <input type="range" id="rvSlider" min="0" max="0" step="1" value="0" disabled title="왼쪽 = 가장 오래된 데이터, 오른쪽 = 실시간">
+    <button id="rvSec2" title="1초 최신 쪽으로 이동합니다">1 s ▶</button>
+    <button id="rvPage2" title="한 화면 길이만큼 최신 쪽으로 이동합니다">한 화면 ▶</button>
+    <button id="rvLive" title="실시간 표시로 돌아갑니다">실시간(Live)</button>
+    <span id="rvInfo"></span>
+  </div>
+</header>
+
+<main id="panels"></main>
+
+<details id="help">
+  <summary>텍스트 형식 안내 (Text format guide)</summary>
+  <div class="hbody"><div class="l-ko">
+    <table>
+      <tr><th>종류</th><th>형식</th><th>예</th></tr>
+      <tr><td>연속 샘플(Sample)</td><td>채널 값을 쉼표로 구분한 한 줄</td><td><code>1234,2048,-12</code></td></tr>
+      <tr><td>채널 이름</td><td><code>#names,이름1,이름2,...</code> (영문 권장)</td><td><code>#names,ECG,PPG,AX</code></td></tr>
+      <tr><td>표본화율</td><td><code>#fs,값</code> [Hz] (최대 1000 Hz)</td><td><code>#fs,500</code></td></tr>
+      <tr><td>프레임(Frame)</td><td><code>@F,소스,번호,종류,x단위,x0,dx,N,값...</code> 줄을 수신·검사합니다 (화면 표시는 다음 단계)</td><td><code>@F,1,7,1,2,0,0.488,3,0.1,0.8,0.2</code></td></tr>
+      <tr><td>바이너리 패킷</td><td>줄 시작에서 <code>A5 5A</code>로 시작하는 스트림/프레임 패킷(CRC16, 순번 SEQ 누락 계수). 텍스트 줄과 섞어 보낼 수 있습니다</td><td>STM32 <code>vp_send_stream()</code></td></tr>
+      <tr><td>그 밖의 줄</td><td>로그 콘솔에 표시합니다</td><td><code>boot ok</code></td></tr>
+    </table>
+    STM32 예: <code>printf("%d,%d,%d\r\n", ecg, ppg, ax);</code> 줄 끝은 <code>\n</code> 또는 <code>\r\n</code> 모두 가능합니다. 숫자 줄에서 값 사이는 반드시 쉼표(,)로 구분하며, 한글 같은 멀티바이트 문자는 사용하지 않습니다.</div>
+    <div class="l-en"><table>
+      <tr><th>Kind</th><th>Format</th><th>Example</th></tr>
+      <tr><td>Sample line</td><td>One line of comma-separated channel values</td><td><code>1234,2048,-12</code></td></tr>
+      <tr><td>Channel names</td><td><code>#names,name1,name2,...</code> (ASCII recommended)</td><td><code>#names,ECG,PPG,AX</code></td></tr>
+      <tr><td>Sampling rate</td><td><code>#fs,value</code> [Hz] (max 1000 Hz)</td><td><code>#fs,500</code></td></tr>
+      <tr><td>Frame</td><td><code>@F,src,id,kind,xunit,x0,dx,N,values...</code> lines are received and validated (on-screen display comes in a later step)</td><td><code>@F,1,7,1,2,0,0.488,3,0.1,0.8,0.2</code></td></tr>
+      <tr><td>Binary packet</td><td>Stream/frame packets starting with <code>A5 5A</code> at the start of a line (CRC16, lost SEQ counting). They may be mixed with text lines</td><td>STM32 <code>vp_send_stream()</code></td></tr>
+      <tr><td>Any other line</td><td>Shown in the log console</td><td><code>boot ok</code></td></tr>
+    </table>
+    STM32 example: <code>printf("%d,%d,%d\r\n", ecg, ppg, ax);</code> Lines may end with <code>\n</code> or <code>\r\n</code>. Values in a numeric line must be separated by commas (,). Do not use multibyte characters such as Korean text.</div>
+  </div>
+</details>
+
+<details id="logbox">
+  <summary>로그 콘솔 (Log console) <span id="logCount" style="font-weight:normal;color:#666"></span></summary>
+  <div class="logtools"><button id="btnLogClear">로그 지우기</button></div>
+  <pre id="log"></pre>
+</details>
+
+<footer id="status">
+  <span>입력: <b id="stInput">없음</b></span>
+  <span>수신 속도: <b id="stBps">0</b> B/s</span>
+  <span>표본 속도: <b id="stSps">0</b> samples/s</span>
+  <span>채널: <b id="stCh">-</b></span>
+  <span>fs: <b id="stFs">-</b></span>
+  <span title="화면에 그리기 위해 최근 데이터를 보관하는 링 버퍼입니다. 기록(Record)과는 별개입니다.">화면 버퍼: <b id="stBuf">-</b></span>
+  <span class="err">형식 오류: <b id="stErr">0</b></span>
+  <span>로그 줄: <b id="stLog">0</b></span>
+  <span>프레임: <b id="stFrm">0</b></span>
+  <span>패킷: <b id="stPk">0</b></span>
+  <span class="err">CRC 오류: <b id="stCrc">0</b></span>
+  <span class="err">누락: <b id="stLost">0</b></span>
+  <span>화면: <b id="stFps">0</b> fps</span>
+</footer>
+
+<footer id="credit">
+  STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v12 · 개발: JeongWhan Lee · KKU-BME · 2026-11
+</footer>
+
+<script>
+/**
+ * @file    serial_data_viewer_M2_v12.html
+ * @brief   STM32 시리얼 데이터 뷰어(Serial Data Viewer): 텍스트/바이너리 파서, 스트립 패널, 기록 (스크립트)
+ * @author  JeongWhan Lee (KKU-BME)
+ */
+"use strict";
+
+/* =====================================================================
+ * i18n: 한국어/영어 전환 (Korean / English toggle)
+ *  - 한글 원문을 키로 하는 사전(I18N_EN)을 쓴다. 한글 원문이 없으면 그대로 표시한다.
+ *  - _T(ko): 실행 중 만드는 문자열(로그, 버튼 글자 등)에 사용한다.
+ *  - i18nTree(root): HTML에 들어 있는 한글 글자와 title 속성을 사전으로 바꾼다. 원문은 보관하여 되돌린다.
+ *  - 언어 선택 순서: 주소의 ?lang=en|ko -> 저장된 선택(localStorage) -> 브라우저 언어
+ * ===================================================================== */
+const I18N_EN = {
+ "줄이 ": "Line longer than ",
+ "자를 넘었습니다 (줄바꿈 \\n 누락 의심)": " chars (possible missing newline \\n)",
+ "패킷 머리가 올바르지 않습니다 (VER ": "Invalid packet header (VER ",
+ "CRC 오류: 계산 0x": "CRC error: computed 0x",
+ " / 수신 0x": " / received 0x",
+ " (패킷 버림)": " (packet dropped)",
+ "스트림 패킷 형식 오류 (NCH ": "Malformed stream packet (NCH ",
+ "스트림 패킷의 fs 값이 올바르지 않습니다: ": "Invalid fs in stream packet: ",
+ " Hz (상한 ": " Hz (limit ",
+ " Hz). 패킷 버림": " Hz). Packet dropped",
+ " 패킷은 무시합니다 (표시 중인 소스: SRC ": " packets are ignored (displayed source: SRC ",
+ "패킷 ": "Lost packets: ",
+ "개 누락 (SEQ ": " (SEQ ",
+ "SEQ가 되돌아갔습니다 (장치 재시작 또는 중복 패킷)": "SEQ went backwards (device restart or duplicate packet)",
+ "채널 수 불일치로 ": "Channel count mismatch: dropped ",
+ "개 표본 버림 (패킷 NCH ": " samples (packet NCH ",
+ "프레임 패킷 형식 오류 (N ": "Malformed frame packet (N ",
+ "@F 줄 형식 오류: ": "Malformed @F line: ",
+ "프레임 ": "Lost frames: ",
+ "개 누락 (FID ": " (FID ",
+ "프레임을 수신했습니다 (N=": "Frame received (N=",
+ "). 현재 버전은 수신과 검사까지 지원하고, 스펙트럼 화면 표시는 다음 단계입니다.": "). This version only receives and validates frames; the spectrum display comes in a later step.",
+ "#names 줄에 이름이 없습니다: ": "No names in #names line: ",
+ "#fs 값이 올바르지 않습니다: ": "Invalid #fs value: ",
+ "#fs 값이 상한(": "#fs value exceeds the limit (",
+ " Hz)을 넘습니다. 무시합니다: ": " Hz). Ignored: ",
+ "숫자 형식 오류(필드 ": "Invalid number (field ",
+ "채널 수 불일치: ": "Channel count mismatch: ",
+ "개 값 (현재 설정과 다름)": " values (differs from the current setting)",
+ "저장할 그래프가 아직 없습니다.": "No graph to save yet.",
+ "그래프 이미지를 저장했습니다: ": "Graph image saved: ",
+ "<i>채널 정보가 없습니다. 데이터가 들어오면 표시됩니다.</i>": "<i>No channel information yet. It appears when data arrives.</i>",
+ "<table><tr><th>표시</th><th>채널</th><th>배율(scale)</th><th>오프셋(offset)</th><th>단위(unit)</th><th>변환식</th></tr>": "<table><tr><th>Show</th><th>Channel</th><th>Scale</th><th>Offset</th><th>Unit</th><th>Formula</th></tr>",
+ "숨김: ": "Hidden: ",
+ "없음": "None",
+ "데이터가 한 화면보다 짧아 이동할 수 없습니다": "Data is shorter than one screen; cannot move",
+ "데이터 없음": "No data",
+ "정지 · 실시간보다 ": "Paused · ",
+ " s 전": " s behind live",
+ "실시간 (Live)": "Live",
+ "재개": "Resume",
+ "일시정지": "Pause",
+ "이전 기록이 아직 저장되지 않았습니다. 지우고 새로 기록하시겠습니까?": "The previous recording has not been saved. Discard it and start a new recording?",
+ "기록을 시작했습니다. (첫 표본부터 저장합니다)": "Recording started (storing from the first sample).",
+ "기록을 정지했습니다: ": "Recording stopped: ",
+ "행 (": " rows (",
+ "채널 수 또는 표본화율(fs)이 바뀌어 중단하였습니다.": "Stopped because the channel count or sampling rate (fs) changed.",
+ "메모리 한도에 도달하여 중단하였습니다. 저장해 주십시오.": "Stopped because the memory limit was reached. Please save the recording.",
+ "저장할 기록이 없습니다.": "No recording to save.",
+ "기록을 저장했습니다: ": "Recording saved: ",
+ "행, ": " rows, ",
+ "채널)": " channels)",
+ " 시간": " h",
+ " 분": " min",
+ " 초": " s",
+ "최대 기록: <b>8채널 · 1 kHz 기준 1시간</b>": "Max recording: <b>1 hour at 8 channels · 1 kHz</b>",
+ "<br>현재 설정(": "<br>Current setting (",
+ "채널 · ": " channels · ",
+ " Hz) 최대 <b>": " Hz) max <b>",
+ "기록 정지": "Stop recording",
+ "기록 시작": "Start recording",
+ "● 기록 중 ": "● Recording ",
+ "기록 ": "Recorded ",
+ "기록 없음 ": "No recording ",
+ "행": " rows",
+ "데이터를 지우거나 입력을 바꾸어 중단하였습니다.": "Stopped because the data was cleared or the input was changed.",
+ "채널 이름: ": "Channel names: ",
+ "표본화율(fs) = ": "Sampling rate (fs) = ",
+ " Hz (#fs 줄)": " Hz (#fs line)",
+ "시뮬레이터": "Simulator",
+ "시뮬레이터 정지": "Stop simulator",
+ "시뮬레이터 시작: ": "Simulator started: ",
+ "시뮬레이터 시작": "Start simulator",
+ "이 브라우저는 Web Serial을 지원하지 않습니다. Chrome 또는 Edge 데스크톱을 사용해 주십시오.": "This browser does not support Web Serial. Please use desktop Chrome or Edge.",
+ "포트 선택 취소 또는 실패: ": "Port selection cancelled or failed: ",
+ "포트 열기 실패: ": "Failed to open the port: ",
+ "시리얼 ": "Serial ",
+ "연결 해제": "Disconnect",
+ "시리얼 연결: ": "Serial connected: ",
+ "수신 오류: ": "Receive error: ",
+ "포트 닫기 오류: ": "Failed to close the port: ",
+ "연결": "Connect",
+ "시리얼 연결 해제": "Serial disconnected",
+ "장치": "device",
+ "수동": "Manual",
+ "기본": "default",
+ "(현재: ": "(current: ",
+ "장치 #fs": "device #fs",
+ "기본값": "default",
+ "줄)": " lines)",
+ "T1 기본 CSV 줄": "T1 Basic CSV line",
+ "T2 1바이트 조각, CRLF": "T2 1-byte chunks, CRLF",
+ "T4 로그 줄 분리": "T4 Log line separation",
+ "T5 형식 오류 3건 계수": "T5 Count 3 format errors",
+ "T6 실수/지수/부호": "T6 Float/exponent/sign",
+ "T7 채널 수 재설정": "T7 Channel count reconfiguration",
+ "T8 링 버퍼 순환": "T8 Ring buffer wrap-around",
+ "T9 긴 줄 폐기 후 복구": "T9 Recovery after discarding a long line",
+ "T10 @F 줄 건너뜀": "T10 @F line skipped",
+ "T11 시뮬레이터→파서→저장소 일치": "T11 Simulator->parser->store match",
+ "T13 ECG R파 개수(12 s, 약 14±2)": "T13 ECG R-peak count (12 s, about 14±2)",
+ "T14 CRC16 검사값 0x29B1": "T14 CRC16 check value 0x29B1",
+ "T15 스트림 패킷 조각=": "T15 Stream packet chunk=",
+ "T16 텍스트+바이너리 혼합": "T16 Mixed text + binary",
+ "T17 SEQ 누락 3개 계수": "T17 Count 3 lost SEQ",
+ "T18 CRC 오류 복구": "T18 CRC error recovery",
+ "T19 잡음 뒤 텍스트 복구": "T19 Text recovery after noise",
+ "T20 프레임 패킷+@F 줄": "T20 Frame packet + @F line",
+ "데이터를 지웠습니다.": "Data cleared.",
+ "표본화율(fs)을 수동으로 ": "Sampling rate (fs) set manually to ",
+ " Hz로 지정했습니다.": " Hz.",
+ "표본화율(fs)은 1 ~ ": "Sampling rate (fs) must be within 1 ~ ",
+ " Hz 범위만 지정할 수 있습니다.": " Hz.",
+ "자체 시험: ": "Self-test: ",
+ " 통과": " passed",
+ "이 브라우저에는 Web Serial이 없습니다. 시뮬레이터는 사용할 수 있습니다. 시리얼 연결은 Chrome 또는 Edge 데스크톱이 필요합니다.": "Web Serial is not available in this browser. The simulator still works. Serial connection requires desktop Chrome or Edge.",
+ "M2 뷰어 준비 완료. [시뮬레이터 시작]을 눌러 보십시오.": "M2 viewer ready. Press [Start simulator].",
+ "STM32 시리얼 데이터 뷰어": "STM32 Serial Data Viewer",
+ "M2 · v12 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)": "M2 · v12 · Simulator + text/binary parser + strip panels",
+ "시뮬레이터(Simulator)": "Simulator",
+ "정현파 + 잡음 (Sine + Noise)": "Sine + Noise",
+ "ECG · PPG · 가속도 (ECG/PPG/Accel)": "ECG / PPG / Accel",
+ "잡음": "Noise",
+ "오류 줄 삽입": "Inject bad lines",
+ "시리얼(Web Serial)": "Serial (Web Serial)",
+ "표시(Display)": "Display",
+ "데이터 지우기": "Clear data",
+ "패널 추가": "Add panel",
+ "기록(Record)": "Record",
+ "기록 저장(CSV)": "Save recording (CSV)",
+ "기록 한도는 저장하는 값의 개수(채널 수 x 표본화율 x 시간)로 정해집니다.": "The recording limit is set by the number of stored values (channels x sampling rate x time).",
+ "표본화율(fs)": "Sampling rate (fs)",
+ "자체 시험(Self-test)": "Self-test",
+ "지난 구간 보기(Review)": "Review past data",
+ "한 화면 길이만큼 과거로 이동합니다": "Move back by one screen",
+ "◀ 한 화면": "◀ 1 screen",
+ "1초 과거로 이동합니다": "Move back by 1 s",
+ "왼쪽 = 가장 오래된 데이터, 오른쪽 = 실시간": "Left = oldest data, right = live",
+ "1초 최신 쪽으로 이동합니다": "Move toward the newest by 1 s",
+ "한 화면 길이만큼 최신 쪽으로 이동합니다": "Move toward the newest by one screen",
+ "한 화면 ▶": "1 screen ▶",
+ "실시간 표시로 돌아갑니다": "Return to the live display",
+ "실시간(Live)": "Live",
+ "로그 콘솔 (Log console)": "Log console",
+ "로그 지우기": "Clear log",
+ "입력:": "Input:",
+ "수신 속도:": "Receive rate:",
+ "표본 속도:": "Sample rate:",
+ "채널:": "Channels:",
+ "화면에 그리기 위해 최근 데이터를 보관하는 링 버퍼입니다. 기록(Record)과는 별개입니다.": "Ring buffer that keeps recent data for drawing. It is separate from Record.",
+ "화면 버퍼:": "Display buffer:",
+ "형식 오류:": "Format errors:",
+ "로그 줄:": "Log lines:",
+ "프레임:": "Frames:",
+ "패킷:": "Packets:",
+ "CRC 오류:": "CRC errors:",
+ "누락:": "Lost:",
+ "화면:": "Display:",
+ "STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v12 · 개발: JeongWhan Lee · KKU-BME · 2026-11": "STM32 Serial Data Viewer M2 v12 · Developed by JeongWhan Lee · KKU-BME · 2026-11",
+ "모드": "Mode",
+ "스크롤(Roll)": "Roll",
+ "스윕(Sweep)": "Sweep",
+ "배치": "Layout",
+ "채널별 개별 창(Stack)": "Stack (one lane per channel)",
+ "한 창에 겹침(Overlay)": "Overlay (one lane)",
+ "시간창": "Window",
+ "Y 자동": "Y auto",
+ "Y 최소": "Y min",
+ "Y 최대": "Y max",
+ "격자": "Grid",
+ "채널 설정 ▾": "Channel settings ▾",
+ "현재 그래프 화면을 PNG 이미지로 저장합니다": "Save the current graph as a PNG image",
+ "이미지 저장(PNG)": "Save image (PNG)",
+ "패널 삭제 ✕": "Delete panel ✕",
+ "표시값 = 원시값 × 배율 + 오프셋": "Display = raw × scale + offset",
+ "배율(scale)": "Scale",
+ "오프셋(offset)": "Offset",
+ "단위(unit)": "Unit",
+ "텍스트 형식 안내 (Text format guide)": "Text format guide",
+ "닫기 (Esc)": "Close (Esc)"
+};
+function detectLang() {
+  try { const q = new URLSearchParams(location.search).get("lang"); if (q === "en" || q === "ko") return q; } catch (e) { /* 무시 */ }
+  try { const v = localStorage.getItem("sdv.lang"); if (v === "en" || v === "ko") return v; } catch (e) { /* 무시 */ }
+  return ((navigator.language || "") + "").toLowerCase().startsWith("ko") ? "ko" : "en";
+}
+let LANG = detectLang();
+document.documentElement.dataset.lang = LANG;
+const _T = (ko) => (LANG === "en" && I18N_EN[ko] !== undefined) ? I18N_EN[ko] : ko;
+const HANGUL = /[\uAC00-\uD7A3]/;
+const I18N_TXT = new WeakMap(), I18N_ATTR = new WeakMap();
+function i18nTree(root) {
+  const skip = (el) => !!(el && el.closest && el.closest("#log, script, style, .l-ko, .l-en"));
+  const norm = (t) => t.replace(/\s+/g, " ").trim();
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (skip(n.parentElement)) continue;
+    let o = I18N_TXT.get(n);
+    if (o === undefined) { if (!HANGUL.test(n.data)) continue; o = n.data; I18N_TXT.set(n, o); }
+    const en = LANG === "en" ? I18N_EN[norm(o)] : undefined;
+    n.data = en === undefined ? o : o.slice(0, o.length - o.trimStart().length) + en + o.slice(o.trimEnd().length);
+  }
+  const els = Array.from(root.querySelectorAll ? root.querySelectorAll("[title],[placeholder],[aria-label]") : []);
+  if (root.getAttribute) els.unshift(root);
+  els.forEach((el) => {
+    if (skip(el)) return;
+    ["title", "placeholder", "aria-label"].forEach((a) => {
+      const rec = I18N_ATTR.get(el) || {};
+      if (rec[a] === undefined) {
+        const v = el.getAttribute(a);
+        if (!v || !HANGUL.test(v)) return;
+        rec[a] = v; I18N_ATTR.set(el, rec);
+      }
+      const en = LANG === "en" ? I18N_EN[norm(rec[a])] : undefined;
+      el.setAttribute(a, en === undefined ? rec[a] : en);
+    });
+  });
+}
+function setLang(l, persist) {
+  LANG = l;
+  document.documentElement.dataset.lang = l; document.documentElement.lang = l;
+  document.title = l === "en" ? "STM32 Serial Data Viewer M2 (v12)" : "STM32 시리얼 데이터 뷰어 M2 (v12)";
+  i18nTree(document.body);
+  const b = document.getElementById("btnLang");
+  if (b) { b.textContent = l === "en" ? "한국어" : "English"; b.title = l === "en" ? "Switch to Korean" : "Switch to English (영어로 전환)"; }
+  if (persist) { try { localStorage.setItem("sdv.lang", l); } catch (e) { /* 무시 */ } }
+  if (window.__app) window.__app.refreshDynamicTexts();
+}
+
+/* =====================================================================
+ * 0. 공통 보조 함수
+ * ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const TWO_PI = 2 * Math.PI;
+
+// 그래프 색상: 3~5색 이내, 채널별 선 모양(실선/점선)으로도 구분한다.
+const COLORS = ["#1f4e9c", "#c0392b", "#2e7d32", "#c77d0a", "#6c3483"];
+const DASHES = [[], [7, 3], [2, 3], [9, 3, 2, 3], [1, 3]];
+
+// 눈금 간격: 1, 2, 5 x 10^k 중에서 고른다.
+function niceStep(range, target) {
+  const raw = Math.max(range, 1e-12) / Math.max(1, target);
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / mag;
+  const nf = f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10;
+  return nf * mag;
+}
+function ticksOf(lo, hi, target) {
+  const step = niceStep(hi - lo, target);
+  const out = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) out.push(v);
+  return { step, list: out };
+}
+function fmtTick(v, step) {
+  const dec = Math.max(0, Math.ceil(-Math.log10(step) + 1e-9));
+  if (Math.abs(v) < step * 1e-6) v = 0;
+  return v.toFixed(Math.min(dec, 6));
+}
+function nowStr() { return new Date().toLocaleTimeString(LANG === "en" ? "en-GB" : "ko-KR", { hour12: false }); }
+
+/* =====================================================================
+ * 1. 데이터 저장소 (Data store): 소스별 링 버퍼(Ring buffer)
+ *    - 표본의 절대 번호 i (0, 1, 2, ...)는 단조 증가하고, 저장 위치는 i % cap 이다.
+ *    - 유효 범위: written - cap <= i < written
+ * ===================================================================== */
+class Source {
+  constructor(id, opts) {
+    opts = opts || {};
+    this.id = id;
+    this.fs = opts.fs || 500;           // 표본화율 [Hz]
+    this.fsOrigin = "default";          // default | device(#fs 줄) | manual
+    this.capOverride = opts.cap || 0;   // 시험용: 버퍼 길이 강제 지정
+    this.nch = 0;                       // 채널 수 (첫 데이터 줄에서 결정)
+    this.names = [];
+    this.cap = 0;
+    this.bufs = [];
+    this.written = 0;                   // 지금까지 저장한 표본 수(채널당)
+    this.version = 0;                   // 설정 변경 시 증가 -> 패널이 감지
+    this.pendingN = 0;                  // 채널 수가 바뀌었는지 판단하는 임시 상태
+    this.pendingCount = 0;
+  }
+  // 버퍼 길이: 120 s 분량(60 s 창의 스윕 모드가 최대 2배 길이를 필요로 함) + 메모리 예산 제한
+  _capFor(nch, fs) {
+    if (this.capOverride) return this.capOverride;
+    const byTime = Math.ceil(fs * 125);
+    const byMem = Math.floor(24e6 / Math.max(1, nch));   // 총 2400만 float (약 96 MB)
+    return Math.max(2048, Math.min(byTime, byMem));
+  }
+  configure(nch, fs) {
+    this.nch = nch;
+    this.fs = fs;
+    this.cap = this._capFor(nch, fs);
+    this.bufs = [];
+    for (let c = 0; c < nch; c++) this.bufs.push(new Float32Array(this.cap));
+    this.written = 0;
+    this.pendingN = 0; this.pendingCount = 0;
+    this.version++;
+  }
+  setNames(arr) {   // v10: 이름이 같으면 아무것도 하지 않는다(설정창 재생성 방지)
+    if (arr.length === this.names.length && arr.every((n, i) => n === this.names[i])) return false;
+    this.names = arr.slice(); this.version++; return true;
+  }
+  setFs(v, origin) {
+    if (v === this.fs && this.nch > 0) { this.fsOrigin = origin; return; }
+    this.fsOrigin = origin;
+    if (this.nch > 0) this.configure(this.nch, v);   // fs가 바뀌면 시간축이 달라지므로 버퍼를 비운다
+    else { this.fs = v; this.version++; }
+  }
+  chName(c) { return this.names[c] || ("CH" + (c + 1)); }
+  // 한 행(모든 채널 한 표본) 추가. 채널 수가 맞지 않으면 false.
+  addRow(vals) {
+    const n = vals.length;
+    if (this.nch === 0) this.configure(n, this.fs);
+    else if (n !== this.nch) {
+      // 같은 새 채널 수가 3줄 연속 들어오면 보드가 바뀐 것으로 보고 재설정한다.
+      if (n === this.pendingN) this.pendingCount++; else { this.pendingN = n; this.pendingCount = 1; }
+      if (this.pendingCount >= 3) this.configure(n, this.fs);
+      else return false;
+    } else { this.pendingN = 0; this.pendingCount = 0; }
+    const k = this.written % this.cap;
+    for (let c = 0; c < this.nch; c++) this.bufs[c][k] = vals[c];
+    this.written++;
+    return true;
+  }
+  has(i) { return i >= 0 && i >= this.written - this.cap && i < this.written; }
+  get(c, i) { return this.bufs[c][i % this.cap]; }
+}
+
+/* =====================================================================
+ * 2. 텍스트 파서 (Text parser)
+ *    입력: 바이트 조각(Uint8Array)이 임의의 위치에서 끊겨 들어와도 된다.
+ *    출력(sink): sample(values)->bool, names(arr), fs(v)->bool, log(text, level)
+ * ===================================================================== */
+const MAX_LINE = 1024;
+const MAX_BODY = 20000;              // 바이너리 패킷 본문 길이 상한 (잡음으로 긴 패킷을 기다리지 않도록)
+const MAX_FS = 1000;                  // 표본화율 상한 [Hz]. 8채널 x 1 kHz를 기준으로 1시간 기록이 가능하도록 설계함
+const NUM_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+/* CRC-16/CCITT-FALSE (다항식 0x1021, 초기값 0xFFFF). 검사값: "123456789" -> 0x29B1 */
+const CRC_TAB = (() => { const t = new Uint16Array(256); for (let i = 0; i < 256; i++) { let c = i << 8; for (let k = 0; k < 8; k++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; t[i] = c; } return t; })();
+function crc16(buf, from, to) {
+  let c = 0xFFFF;
+  for (let i = from; i < to; i++) c = ((c << 8) ^ CRC_TAB[((c >> 8) ^ buf[i]) & 0xFF]) & 0xFFFF;
+  return c;
+}
+
+class TextParser {
+  constructor(sink) {
+    this.sink = sink;
+    this.carry = "";            // 아직 줄바꿈이 오지 않은 앞부분
+    this.discarding = false;    // 너무 긴 줄을 버리는 중
+    this.frameNoted = false;
+    this.bb = null;             // 바이너리 패킷 조립 상태 {buf, got, need}
+    this.hunt = false;          // 패킷 오류 뒤 다음 동기 바이트(A5 5A)를 찾는 중
+    this.activeSrc = -1;        // 스트림을 받아들이는 소스 번호(처음 받은 패킷의 SRC)
+    this.lastSeq = -1; this.lastFid = -1; this.lastFs = 0;
+    this.otherSrcNoted = false;
+    this.stats = { bytes: 0, lines: 0, samples: 0, errors: 0, logs: 0, frames: 0, nonAscii: 0,
+                   packets: 0, crcErr: 0, lostPk: 0, lostFr: 0, skipped: 0 };
+  }
+  _err(msg) { this.stats.errors++; this.sink.log(msg, "err"); }
+  feed(u8, _replay) {
+    let n = u8.length;
+    if (!_replay) this.stats.bytes += n;
+    let pos = 0;
+    while (pos < n) {
+      // --- 바이너리 패킷(M2) 처리: 줄 시작에서 동기 바이트 0xA5를 만났을 때만 시작한다 ---
+      if (this.bb || this.hunt || (this.carry === "" && !this.discarding && u8[pos] === 0xA5)) {
+        const r = this._binFeed(u8, pos);
+        if (r.replay) {                       // 실패한 패킷의 2번째 바이트부터 다시 읽는다
+          const rest = u8.subarray(r.pos);
+          const merged = new Uint8Array(r.replay.length + rest.length);
+          merged.set(r.replay, 0); merged.set(rest, r.replay.length);
+          u8 = merged; n = u8.length; pos = 0;
+        } else pos = r.pos;
+        continue;
+      }
+      const nl = u8.indexOf(10, pos);
+      const end = nl < 0 ? n : nl;
+      if (!this.discarding) {
+        let s = "";
+        for (let k = pos; k < end; k++) {
+          const b = u8[k];
+          if (b >= 0x80) this.stats.nonAscii++;
+          s += String.fromCharCode(b);
+        }
+        this.carry += s;
+        if (this.carry.length > MAX_LINE) {
+          this.discarding = true; this.carry = "";
+          this._err(_T("줄이 ") + MAX_LINE + _T("자를 넘었습니다 (줄바꿈 \\n 누락 의심)"));
+        }
+      }
+      if (nl < 0) break;                     // 이번 조각에서는 줄이 끝나지 않음
+      if (!this.discarding) this._line(this.carry);
+      this.discarding = false; this.carry = "";
+      pos = nl + 1;
+    }
+  }
+
+  /* ---------- 바이너리 패킷 (M2) ---------- */
+  _noteBinErr(msg) { this.stats.errors++; this.sink.log(msg, "err"); }
+  // 패킷을 조립한다. 반환: {pos} 다음 읽을 위치, 또는 {replay, pos} 실패 시 다시 읽을 바이트
+  _binFeed(u8, pos) {
+    const n = u8.length;
+    if (this.hunt && !this.bb) {                       // 동기 바이트 찾기
+      let k = pos;
+      while (k < n && u8[k] !== 0xA5 && u8[k] !== 10) k++;      // 동기 바이트 또는 줄 끝을 찾는다
+      this.stats.skipped += k - pos;
+      if (k >= n) return { pos: n };
+      this.hunt = false;
+      if (u8[k] === 10) return { pos: k + 1 };                   // 줄 끝: 여기서부터 텍스트로 복귀
+      pos = k;
+    }
+    if (!this.bb) this.bb = { buf: new Uint8Array(8), got: 0, need: 6, big: null };
+    const b = this.bb;
+    while (pos < n && b.got < b.need) {
+      const take = Math.min(n - pos, b.need - b.got);
+      if (b.got + take > b.buf.length) { const nb = new Uint8Array(b.need); nb.set(b.buf.subarray(0, b.got)); b.buf = nb; }
+      b.buf.set(u8.subarray(pos, pos + take), b.got);
+      b.got += take; pos += take;
+      // 앞 2바이트 동기 확인
+      if (b.got >= 1 && b.buf[0] !== 0xA5) return this._binFail(b, pos, null);
+      if (b.got >= 2 && b.buf[1] !== 0x5A) return this._binFail(b, pos, null);
+      if (b.got === 6 && b.need === 6) {               // 머리 완성: 길이와 형식을 확인한다
+        const ver = b.buf[2], type = b.buf[3], len = b.buf[4] | (b.buf[5] << 8);
+        const minBody = type === 1 ? 12 : type === 2 ? 16 : 0;
+        if (ver !== 1 || !minBody || len < minBody || len > MAX_BODY) return this._binFail(b, pos, _T("패킷 머리가 올바르지 않습니다 (VER ") + ver + ", TYPE " + type + ", LEN " + len + ")");
+        b.need = 6 + len + 2;
+        const nb = new Uint8Array(b.need); nb.set(b.buf.subarray(0, 6)); b.buf = nb;
+      }
+    }
+    if (b.got < b.need) return { pos };                // 다음 조각을 기다린다
+    const buf = b.buf; this.bb = null;
+    const crcCalc = crc16(buf, 2, b.need - 2), crcRx = buf[b.need - 2] | (buf[b.need - 1] << 8);
+    if (crcCalc !== crcRx) {
+      this.stats.crcErr++;
+      this._noteBinErr(_T("CRC 오류: 계산 0x") + crcCalc.toString(16).padStart(4, "0") + _T(" / 수신 0x") + crcRx.toString(16).padStart(4, "0") + _T(" (패킷 버림)"));
+      this.hunt = true;
+      return { replay: buf.subarray(1), pos };
+    }
+    this.stats.packets++;
+    if (buf[3] === 1) this._stream(buf); else this._frameBin(buf);
+    return { pos };
+  }
+  _binFail(b, pos, msg) {
+    const got = b.buf.subarray(0, b.got); this.bb = null;
+    if (msg) this._noteBinErr(msg);
+    this.hunt = true;
+    return { replay: got.subarray(1), pos };           // 첫 바이트를 버리고 나머지에서 다음 동기를 찾는다
+  }
+  _stream(p) {
+    const dv = new DataView(p.buffer, p.byteOffset, p.byteLength);
+    const src = p[6], nch = p[7], dt = p[8], seq = dv.getUint16(10, true), ns = dv.getUint16(12, true), fs = dv.getFloat32(14, true);
+    const sz = (dt === 0 || dt === 1) ? 2 : (dt === 2 || dt === 3) ? 4 : 0;
+    const len = p[4] | (p[5] << 8);
+    if (!sz || nch < 1 || nch > 16 || ns < 1 || len !== 12 + nch * ns * sz) return this._noteBinErr(_T("스트림 패킷 형식 오류 (NCH ") + nch + ", NS " + ns + ", DTYPE " + dt + ", LEN " + len + ")");
+    if (!(fs > 0) || fs > MAX_FS) return this._noteBinErr(_T("스트림 패킷의 fs 값이 올바르지 않습니다: ") + fs + _T(" Hz (상한 ") + MAX_FS + _T(" Hz). 패킷 버림"));
+    if (this.activeSrc < 0) this.activeSrc = src;
+    if (src !== this.activeSrc) {                       // 이 뷰어는 한 번에 한 소스만 표시한다
+      if (!this.otherSrcNoted) { this.otherSrcNoted = true; this.sink.log("SRC " + src + _T(" 패킷은 무시합니다 (표시 중인 소스: SRC ") + this.activeSrc + ")", "warn"); }
+      return;
+    }
+    // 순번(SEQ) 점검: 빠진 패킷 수를 센다
+    if (this.lastSeq >= 0) {
+      const lost = (seq - ((this.lastSeq + 1) & 0xFFFF)) & 0xFFFF;
+      if (lost > 0 && lost < 0x8000) { this.stats.lostPk += lost; this.sink.log(_T("패킷 ") + lost + _T("개 누락 (SEQ ") + ((this.lastSeq + 1) & 0xFFFF) + " ~ " + ((seq - 1) & 0xFFFF) + ")", "warn"); }
+      else if (lost >= 0x8000) this.sink.log(_T("SEQ가 되돌아갔습니다 (장치 재시작 또는 중복 패킷)"), "warn");
+    }
+    this.lastSeq = seq;
+    if (fs !== this.lastFs) { this.lastFs = fs; this.sink.fs(fs); }
+    let bad = 0;
+    for (let j = 0; j < ns; j++) {
+      const vals = new Array(nch);
+      for (let c = 0; c < nch; c++) {
+        const o = 18 + (j * nch + c) * sz;
+        vals[c] = dt === 0 ? dv.getInt16(o, true) : dt === 1 ? dv.getUint16(o, true) : dt === 2 ? dv.getInt32(o, true) : dv.getFloat32(o, true);
+        if (!Number.isFinite(vals[c])) vals[c] = 0;
+      }
+      if (this.sink.sample(vals)) this.stats.samples++; else bad++;
+    }
+    if (bad) this._noteBinErr(_T("채널 수 불일치로 ") + bad + _T("개 표본 버림 (패킷 NCH ") + nch + ")");
+  }
+  _frameBin(p) {
+    const dv = new DataView(p.buffer, p.byteOffset, p.byteLength);
+    const src = p[6], fid = dv.getUint16(7, true), kind = p[9], dt = p[10], xunit = p[11], n = dv.getUint16(12, true);
+    const x0 = dv.getFloat32(14, true), dx = dv.getFloat32(18, true);
+    const sz = (dt === 0 || dt === 1) ? 2 : (dt === 2 || dt === 3) ? 4 : 0;
+    const len = p[4] | (p[5] << 8);
+    if (!sz || n < 1 || n > 4096 || kind > 3 || xunit > 2 || len !== 16 + n * sz) return this._noteBinErr(_T("프레임 패킷 형식 오류 (N ") + n + ", DTYPE " + dt + ", LEN " + len + ")");
+    const y = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const o = 22 + i * sz;
+      const v = dt === 0 ? dv.getInt16(o, true) : dt === 1 ? dv.getUint16(o, true) : dt === 2 ? dv.getInt32(o, true) : dv.getFloat32(o, true);
+      y[i] = Number.isFinite(v) ? v : 0;
+    }
+    this._frameDone({ src, fid, kind, xunit, x0, dx, y });
+  }
+  _frameLine(s) {
+    const f = s.split(",");
+    const bad = () => this._err(_T("@F 줄 형식 오류: ") + this._printable(s));
+    if (f.length < 9) return bad();
+    const num = f.slice(1).map((t) => t.trim());
+    if (!num.every((t) => NUM_RE.test(t))) return bad();
+    const v = num.map(Number), n = v[6];
+    if (!Number.isInteger(n) || n < 1 || n > 4096 || f.length !== 8 + n || v[2] > 3 || v[3] > 2) return bad();
+    this._frameDone({ src: v[0], fid: v[1], kind: v[2], xunit: v[3], x0: v[4], dx: v[5], y: Float32Array.from(v.slice(7)) });
+  }
+  _frameDone(fr) {
+    this.stats.frames++;
+    if (this.lastFid >= 0) {
+      const lost = (fr.fid - ((this.lastFid + 1) & 0xFFFF)) & 0xFFFF;
+      if (lost > 0 && lost < 0x8000) { this.stats.lostFr += lost; this.sink.log(_T("프레임 ") + lost + _T("개 누락 (FID ") + ((this.lastFid + 1) & 0xFFFF) + " ~ " + ((fr.fid - 1) & 0xFFFF) + ")", "warn"); }
+    }
+    this.lastFid = fr.fid;
+    if (this.sink.frame) this.sink.frame(fr);
+    if (!this.frameNoted) { this.frameNoted = true; this.sink.log(_T("프레임을 수신했습니다 (N=") + fr.y.length + _T("). 현재 버전은 수신과 검사까지 지원하고, 스펙트럼 화면 표시는 다음 단계입니다."), "warn"); }
+  }
+  _printable(s) { return s.replace(/[^\x20-\x7E]/g, (c) => "\\x" + c.charCodeAt(0).toString(16).padStart(2, "0")); }
+  _line(raw) {
+    const s = raw.trim();                    // 앞뒤 공백과 \r 제거
+    if (s.length === 0) return;
+    this.stats.lines++;
+    const c0 = s.charCodeAt(0);
+    if (c0 === 35) return this._meta(s);                                        // '#'
+    if (c0 === 64 && s.startsWith("@F,")) return this._frameLine(s);                // '@F,'
+    if ((c0 >= 48 && c0 <= 57) || c0 === 43 || c0 === 45 || c0 === 46) return this._numeric(s);   // 숫자, +, -, .
+    this.stats.logs++;
+    this.sink.log(this._printable(s), "info");                                   // 그 밖의 줄은 로그
+  }
+  _meta(s) {
+    const f = s.split(",");
+    const key = f[0].toLowerCase();
+    if (key === "#names") {
+      const arr = f.slice(1).map((t) => t.trim());
+      if (arr.length === 0 || arr.every((t) => t === "")) return this._err(_T("#names 줄에 이름이 없습니다: ") + this._printable(s));
+      this.sink.names(arr);
+    } else if (key === "#fs") {
+      const v = f.length === 2 && NUM_RE.test(f[1].trim()) ? +f[1] : NaN;
+      if (!(v > 0)) return this._err(_T("#fs 값이 올바르지 않습니다: ") + this._printable(s));
+      if (v > MAX_FS) return this._err(_T("#fs 값이 상한(") + MAX_FS + _T(" Hz)을 넘습니다. 무시합니다: ") + this._printable(s));
+      this.sink.fs(v);
+    } else {
+      this.stats.logs++;
+      this.sink.log(this._printable(s), "info");
+    }
+  }
+  _numeric(s) {
+    const f = s.split(",");
+    const vals = new Array(f.length);
+    for (let k = 0; k < f.length; k++) {
+      const t = f[k].trim();
+      if (!NUM_RE.test(t)) return this._err(_T("숫자 형식 오류(필드 ") + (k + 1) + "): " + this._printable(s));
+      vals[k] = +t;
+    }
+    if (!this.sink.sample(vals)) return this._err(_T("채널 수 불일치: ") + vals.length + _T("개 값 (현재 설정과 다름)"));
+    this.stats.samples++;
+  }
+}
+
+/* =====================================================================
+ * 3. 시뮬레이터 (Simulator): 보드 없이 시험하기 위한 가상 신호원
+ *    실제 장치처럼 "텍스트 바이트"를 만들어 파서에 넣는다. 조각 크기는 무작위이다.
+ * ===================================================================== */
+function gauss() {                       // 표준 정규 난수 (Box-Muller)
+  const u = 1 - Math.random(), v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(TWO_PI * v);
+}
+const G = (t, mu, sg) => Math.exp(-0.5 * ((t - mu) / sg) * ((t - mu) / sg));
+
+// 생체 신호 유사 파형 생성기: 심박(RR)에 맞추어 ECG, PPG를 만들고 가속도는 느린 움직임으로 만든다.
+class BioGen {
+  constructor() { this.beats = [0.3]; this.hr = 72; }
+  _ensure(t) {
+    let last = this.beats[this.beats.length - 1];
+    while (last < t + 1.0) {
+      const rr = (60 / this.hr) * (1 + 0.05 * Math.sin(TWO_PI * 0.25 * last) + 0.01 * (Math.random() - 0.5));
+      last += rr; this.beats.push(last);
+    }
+    while (this.beats.length > 2 && this.beats[1] < t - 2.0) this.beats.shift();
+  }
+  sample(t, nz) {
+    this._ensure(t);
+    let e = 0, p = 0;
+    for (const tb of this.beats) {
+      if (Math.abs(t - tb) > 1.2) continue;
+      e += 0.12 * G(t, tb - 0.20, 0.025) - 0.12 * G(t, tb - 0.045, 0.010) + 1.0 * G(t, tb, 0.011) - 0.25 * G(t, tb + 0.045, 0.012) + 0.30 * G(t, tb + 0.30, 0.045);
+      p += G(t, tb + 0.20, 0.07) + 0.35 * G(t, tb + 0.45, 0.09);
+    }
+    const ecg = 2048 + 900 * e + 40 * Math.sin(TWO_PI * 0.25 * t) + nz * (10 * gauss() + 25 * Math.sin(TWO_PI * 50 * t));
+    const ppg = 1800 + 500 * p + 60 * Math.sin(TWO_PI * 0.25 * t) + nz * 8 * gauss();
+    const ax = 256 * 0.15 * Math.sin(TWO_PI * 1.7 * t) * (0.5 + 0.5 * Math.sin(TWO_PI * 0.1 * t)) + nz * 6 * gauss();   // 256 LSB/g 가정
+    return [Math.round(ecg), Math.round(ppg), Math.round(ax)];
+  }
+}
+
+const SIM_JUNK = ["boot ok", "WARN: low battery", "12,,5", "abc,def", "1 2 3", "@F,1,7,1,2,0,0.488,3,0.1,0.8,0.2"];
+
+class Simulator {
+  constructor(parser) {
+    this.parser = parser; this.timer = null;
+    this.enc = new TextEncoder();
+  }
+  static names(preset) { return preset === "bio" ? ["ECG", "PPG", "AX"] : ["SINE", "NOISY", "MIX"]; }
+  // 표본 번호 i에서의 한 줄 값 (시험에서 기대값 계산에 사용)
+  static valuesAt(preset, i, p, bio) {
+    const t = i / p.fs;
+    if (preset === "bio") return bio.sample(t, p.noise);
+    const s = Math.sin(TWO_PI * p.f * t);
+    return [
+      Math.round(2048 + 1500 * s),
+      Math.round(2048 + 1500 * s + p.noise * 200 * gauss()),
+      Math.round(2048 + 1000 * s + 500 * Math.sin(TWO_PI * 50 * t))   // 정현파 + 50 Hz 전원 잡음
+    ];
+  }
+  start(preset, p) {
+    this.stop();
+    this.preset = preset; this.p = p; this.bio = new BioGen();
+    this.made = 0; this.t0 = performance.now();
+    this._send("#names," + Simulator.names(preset).join(",") + "\n#fs," + p.fs + "\n");
+    this.timer = setInterval(() => this._tick(), 20);
+  }
+  stop() { if (this.timer) { clearInterval(this.timer); this.timer = null; } }
+  get running() { return this.timer !== null; }
+  _tick() {
+    const p = this.p;
+    const target = Math.floor(((performance.now() - this.t0) / 1000) * p.fs);
+    let n = target - this.made;
+    if (n <= 0) return;
+    if (n > p.fs) { this.made += n - p.fs; n = p.fs; }         // 탭이 멈췄다 돌아온 경우 1 s 분량만 보낸다
+    const lines = [];
+    for (let k = 0; k < n; k++) {
+      lines.push(Simulator.valuesAt(this.preset, this.made, p, this.bio).join(","));
+      this.made++;
+      if (p.inject && Math.random() < 0.004) lines.push(SIM_JUNK[Math.floor(Math.random() * SIM_JUNK.length)]);
+    }
+    this._send(lines.join("\r\n") + "\r\n");
+  }
+  // 실제 USB-UART처럼 임의 크기(1~64 바이트)로 쪼개어 파서에 전달
+  _send(text) {
+    const u8 = this.enc.encode(text);
+    let pos = 0;
+    while (pos < u8.length) {
+      const len = 1 + Math.floor(Math.random() * 64);
+      this.parser.feed(u8.subarray(pos, pos + len));
+      pos += len;
+    }
+  }
+}
+
+/* =====================================================================
+ * 4. 스트림 패널 (Strip panel)
+ * ===================================================================== */
+// 스윕 모드의 화면 배치: 현재 스윕은 [base, head), 이전 스윕은 gap 뒤부터 이어서 보인다.
+function sweepLayout(head, Wn, gap) {
+  const p = head % Wn;
+  return { p, base: head - p, prevStart: p + gap };
+}
+
+class StripPanel {
+  constructor(app, id, mode, layout) {
+    this.app = app; this.id = id;
+    this.mode = mode; this.layout = layout;
+    this.windowSec = 10;
+    this.yAuto = true; this.yMin = -1000; this.yMax = 5000;
+    this.grid = true;
+    this.cfg = [];                      // 채널별 설정: on, scale, offset, unit
+    this.laneRange = [];                // 자동 스케일 상태 (공격 빠름, 감쇠 느림)
+    this.lastSig = ""; this.w = 0; this.h = 0;
+    this._build();
+  }
+  ensureCfg(n) { while (this.cfg.length < n) this.cfg.push({ on: true, scale: 1, offset: 0, unit: "counts" }); }
+
+  _build() {
+    const el = document.createElement("section");
+    el.className = "panel";
+    el.innerHTML =
+      '<div class="phead">' +
+      ' <label>모드 <select class="sMode"><option value="roll">스크롤(Roll)</option><option value="sweep">스윕(Sweep)</option></select></label>' +
+      ' <label>배치 <select class="sLayout"><option value="stack">채널별 개별 창(Stack)</option><option value="overlay">한 창에 겹침(Overlay)</option></select></label>' +
+      ' <label>시간창 <select class="sWin"><option>1</option><option>2</option><option>5</option><option selected>10</option><option>20</option><option>30</option><option>60</option></select> s</label>' +
+      ' <label><input type="checkbox" class="cYAuto" checked> Y 자동</label>' +
+      ' <label>Y 최소 <input type="number" class="nYMin" value="-1000" step="100"></label>' +
+      ' <label>Y 최대 <input type="number" class="nYMax" value="5000" step="100"></label>' +
+      ' <label><input type="checkbox" class="cGrid" checked> 격자</label>' +
+      ' <button class="bCh">채널 설정 ▾</button>' +
+      ' <span class="sp"></span>' +
+      ' <button class="bImg" title="현재 그래프 화면을 PNG 이미지로 저장합니다">이미지 저장(PNG)</button>' +
+      ' <button class="bDel">패널 삭제 ✕</button>' +
+      '</div>' +
+      '<div class="cvwrap"><div class="side"></div><div class="cvbox"><canvas></canvas></div></div>' +
+      '<div class="chtab"></div>';
+    i18nTree(el);
+    this.el = el;
+    this.canvas = el.querySelector("canvas");
+    this.ctx = this.canvas.getContext("2d");
+    this.wrap = el.querySelector(".cvwrap");
+    this.box = el.querySelector(".cvbox");      // 캔버스가 차지하는 영역 (왼쪽 설정 열이 보이면 그만큼 좁아진다)
+    this.side = el.querySelector(".side");
+    this.tab = el.querySelector(".chtab");
+    const q = (s) => el.querySelector(s);
+    q(".sMode").value = this.mode; q(".sLayout").value = this.layout;
+    q(".sMode").onchange = (e) => { this.mode = e.target.value; this.touch(); };
+    q(".sLayout").onchange = (e) => { this.layout = e.target.value; this.applyLayoutUI(); this.touch(); };
+    q(".sWin").onchange = (e) => { this.windowSec = +e.target.value; this.touch(); };
+    q(".cYAuto").onchange = (e) => { this.yAuto = e.target.checked; this.laneRange = []; this.touch(); };
+    q(".nYMin").onchange = (e) => { this.yMin = +e.target.value; this.touch(); };
+    q(".nYMax").onchange = (e) => { this.yMax = +e.target.value; this.touch(); };
+    q(".cGrid").onchange = (e) => { this.grid = e.target.checked; this.touch(); };
+    q(".bCh").onclick = () => { this.tab.classList.toggle("open"); this.rebuildTable(true); };
+    q(".bDel").onclick = () => this.app.removePanel(this);
+    q(".bImg").onclick = () => this.saveImage();
+    this.ro = new ResizeObserver(() => this.touch());
+    this.ro.observe(this.box);
+    this.applyLayoutUI();
+  }
+  destroy() { this.ro.disconnect(); this.el.remove(); }
+
+  // 현재 그래프를 PNG로 저장한다. 흰 배경, 하단에 저장 시각과 프로그램 이름을 덧붙인다.
+  saveImage() {
+    const cv = this.canvas;
+    if (!cv.width || !cv.height) { this.app.log(_T("저장할 그래프가 아직 없습니다."), "warn"); return; }
+    const dpr = cv.width / (cv.clientWidth || cv.width);
+    const fh = Math.round(20 * dpr);
+    const out = document.createElement("canvas");
+    out.width = cv.width; out.height = cv.height + fh;
+    const g = out.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, out.width, out.height);
+    g.drawImage(cv, 0, 0);
+    g.fillStyle = "#777"; g.font = Math.round(11 * dpr) + "px Arial, sans-serif";
+    g.textAlign = "left"; g.textBaseline = "middle";
+    const d = new Date();
+    g.fillText("Saved: " + stampOf(d, true) + "   |   STM32 Serial Data Viewer " + VERSION_TAG + "   |   " + this.app.inputName, 8 * dpr, cv.height + fh / 2);
+    const name = "StripChart_P" + this.id + "_" + (this.mode === "roll" ? "Roll" : "Sweep") + "_" + (this.layout === "stack" ? "Stack" : "Overlay") + "_" + stampOf(d, false) + ".png";
+    out.toBlob((blob) => { downloadBlob(blob, name); this.app.log(_T("그래프 이미지를 저장했습니다: ") + name, "ok"); }, "image/png");
+  }
+  touch() { this.lastSig = ""; }          // 다음 프레임에 다시 그리도록 표시
+
+  // 채널 설정 표: 소스의 채널 구성이 바뀌면 다시 만든다.
+  rebuildTable(force) {
+    const src = this.app.src;
+    const key = src.version + "|" + src.nch;
+    if (!force && key === this._tabKey) return;
+    this._tabKey = key;
+    this.ensureCfg(src.nch);
+    if (src.nch === 0) { this.tab.innerHTML = _T("<i>채널 정보가 없습니다. 데이터가 들어오면 표시됩니다.</i>"); return; }
+    let h = _T("<table><tr><th>표시</th><th>채널</th><th>배율(scale)</th><th>오프셋(offset)</th><th>단위(unit)</th><th>변환식</th></tr>");
+    for (let c = 0; c < src.nch; c++) {
+      const cf = this.cfg[c];
+      h += '<tr data-c="' + c + '"><td><input type="checkbox" class="tOn"' + (cf.on ? " checked" : "") + '></td>' +
+        '<td><span class="swatch" style="border-color:' + COLORS[c % COLORS.length] + '"></span> ' + src.chName(c) + '</td>' +
+        '<td><input type="number" class="tSc" value="' + cf.scale + '" step="any"></td>' +
+        '<td><input type="number" class="tOf" value="' + cf.offset + '" step="any"></td>' +
+        '<td><input type="text" class="tUn" value="' + cf.unit + '"></td>' +
+        '<td style="color:#666">표시값 = 원시값 × 배율 + 오프셋</td></tr>';
+    }
+    this.tab.innerHTML = h + "</table>"; i18nTree(this.tab);
+    this.tab.querySelectorAll("tr[data-c]").forEach((tr) => {
+      const c = +tr.dataset.c;
+      tr.querySelector(".tOn").onchange = (e) => { this.cfg[c].on = e.target.checked; this.touch(); };
+      tr.querySelector(".tSc").onchange = (e) => { const v = +e.target.value; this.cfg[c].scale = isFinite(v) ? v : 1; this.laneRange = []; this.touch(); };
+      tr.querySelector(".tOf").onchange = (e) => { const v = +e.target.value; this.cfg[c].offset = isFinite(v) ? v : 0; this.laneRange = []; this.touch(); };
+      tr.querySelector(".tUn").onchange = (e) => { this.cfg[c].unit = e.target.value || "counts"; this.touch(); };
+    });
+  }
+
+  // 배치에 따라 채널 설정 방식을 전환한다: Stack은 그래프 왼쪽, Overlay는 [채널 설정] 버튼 아래 표
+  applyLayoutUI() {
+    const stack = this.layout === "stack";
+    this.el.classList.toggle("stackside", stack);
+    this.el.querySelector(".bCh").style.display = stack ? "none" : "";
+    if (stack) this.tab.classList.remove("open");
+    this._sideKey = null; this._lastN = -1;
+    this.lastSig = "";
+  }
+
+  // 왼쪽 설정 열의 입력 요소는 채널 구성이 바뀔 때만 만든다 (입력 중 포커스를 잃지 않도록)
+  rebuildSide(force) {
+    const src = this.app.src;
+    const key = src.version + "|" + src.nch;
+    if (!force && key === this._sideKey) return;
+    this._sideKey = key; this._hidKey = null;
+    this.ensureCfg(src.nch);
+    this.side.innerHTML = '<div class="shead"><div>표시값 = 원시값 × 배율 + 오프셋</div><div class="shid"></div></div>';
+    this.sideRows = [];
+    for (let c = 0; c < src.nch; c++) {
+      const cf = this.cfg[c];
+      const row = document.createElement("div");
+      row.className = "srow";
+      row.innerHTML =
+        '<div class="sr1"><label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" class="tOn"' + (cf.on ? " checked" : "") + '>' +
+        '<span class="swatch" style="border-color:' + COLORS[c % COLORS.length] + '"></span><span class="nm"></span></label></div>' +
+        '<div class="sr2" title="표시값 = 원시값 × 배율 + 오프셋">×<input type="number" class="tSc" step="any" title="배율(scale)">' +
+        '+<input type="number" class="tOf" step="any" title="오프셋(offset)"><input type="text" class="tUn" title="단위(unit)"></div>';
+      row.querySelector(".nm").textContent = src.chName(c);
+      row.querySelector(".tSc").value = cf.scale;
+      row.querySelector(".tOf").value = cf.offset;
+      row.querySelector(".tUn").value = cf.unit;
+      row.querySelector(".tOn").onchange = (e) => { cf.on = e.target.checked; this.touch(); };
+      row.querySelector(".tSc").onchange = (e) => { const v = +e.target.value; cf.scale = isFinite(v) ? v : 1; this.laneRange = []; this.touch(); };
+      row.querySelector(".tOf").onchange = (e) => { const v = +e.target.value; cf.offset = isFinite(v) ? v : 0; this.laneRange = []; this.touch(); };
+      row.querySelector(".tUn").onchange = (e) => { cf.unit = e.target.value || "counts"; this.touch(); };
+      this.side.appendChild(row);
+      this.sideRows.push(row);
+    }
+    i18nTree(this.side);
+  }
+
+  // 그래프의 각 창(lane) 높이에 맞추어 설정 행을 배치하고, 숨긴 채널은 위쪽에 다시 켤 수 있게 표시한다.
+  layoutSide() {
+    if (this.layout !== "stack" || !this.sideRows) return;
+    const src = this.app.src, map = this._laneMap || {};
+    this.sideRows.forEach((row, c) => {
+      const ln = map[c];
+      if (!ln) { row.style.display = "none"; return; }
+      row.style.display = "";
+      row.style.top = Math.round(ln.y) + "px";
+      row.style.height = Math.round(ln.h) + "px";
+      row.querySelector(".tOn").checked = this.cfg[c].on;
+    });
+    // 숨긴 채널 목록
+    const hidden = [];
+    for (let c = 0; c < src.nch; c++) if (!this.cfg[c].on) hidden.push(c);
+    const hk = hidden.join(",");
+    if (hk !== this._hidKey) {
+      this._hidKey = hk;
+      const box = this.side.querySelector(".shid");
+      box.innerHTML = hidden.length ? _T("숨김: ") : "";
+      hidden.forEach((c) => {
+        const lb = document.createElement("label");
+        lb.innerHTML = '<input type="checkbox"> <span></span>';
+        lb.querySelector("span").textContent = src.chName(c);
+        lb.querySelector("input").onchange = () => { this.cfg[c].on = true; this.touch(); };
+        box.appendChild(lb);
+      });
+    }
+    // 표시 채널 수가 늘면 각 창이 설정 행을 담을 수 있도록 패널 높이를 키운다 (줄이지는 않는다)
+    const n = this.cfg.slice(0, src.nch).filter((x) => x.on).length;
+    if (n !== this._lastN) {
+      this._lastN = n;
+      const need = 44 + 38 + n * 58 + Math.max(0, n - 1) * 8;
+      if (this.wrap.clientHeight < need) this.wrap.style.height = need + "px";
+    }
+  }
+
+  winSamples(src) { return Math.max(2, Math.round(this.windowSec * src.fs)); }
+
+  // 한 프레임을 그려야 하는지 판단하고 그린다.
+  render() {
+    const src = this.app.src;
+    const r = this.box.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(50, Math.floor(r.width)), h = Math.max(50, Math.floor(r.height));
+    const head = this.app.headOf(src);
+    const sig = [head, src.version, src.nch, src.fs, w, h, dpr, this.app.paused].join("|");
+    if (sig === this.lastSig) return false;
+    this.lastSig = sig;
+    if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
+      this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
+    }
+    this.w = w; this.h = h;
+    this.rebuildTable(false);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.draw(src, head);
+    this.rebuildSide(false);
+    this.layoutSide();
+    return true;
+  }
+
+  // 현재 모드에 따라 그릴 표본 구간(segment) 목록을 만든다.
+  //   각 구간: {a, b, pos0}  표본 번호 [a,b)가 화면 위치(표본 단위) pos0부터 놓인다.
+  segmentsFor(src, head, Wn) {
+    const lo = Math.max(0, src.written - src.cap);     // 링 버퍼에서 아직 덮어써지지 않은 가장 오래된 표본
+    const segs = [];
+    if (this.mode === "roll") {
+      const a = Math.max(head - Wn, lo);
+      if (head > a) segs.push({ a, b: head, pos0: a - (head - Wn) });
+    } else {
+      const gap = Math.max(2, Math.ceil(Wn * 0.02));
+      const L = sweepLayout(head, Wn, gap);
+      if (head > L.base) segs.push({ a: Math.max(L.base, lo), b: head, pos0: Math.max(L.base, lo) - L.base });
+      if (L.prevStart < Wn) {
+        const a = Math.max(L.base - Wn + L.prevStart, lo);
+        if (L.base > a) segs.push({ a, b: L.base, pos0: L.prevStart + (a - (L.base - Wn + L.prevStart)) });
+      }
+      this._sweepP = L.p;
+    }
+    return segs;
+  }
+
+  draw(src, head) {
+    const ctx = this.ctx, W = this.w, H = this.h;
+    this._laneMap = {};                         // 채널 번호 -> 창 위치 (왼쪽 설정 열이 사용)
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+    ctx.textBaseline = "alphabetic";
+
+    // ----- 제목과 설명 (그래프 위) -----
+    const T = this.windowSec;
+    const modeName = this.mode === "roll" ? "Roll (Scroll)" : "Sweep";
+    ctx.fillStyle = "#222"; ctx.font = "bold 13px Arial, sans-serif"; ctx.textAlign = "left";
+    ctx.fillText("Strip Chart - " + modeName + "   |   Window: " + T + " s   |   fs = " + src.fs + " Hz", 12, 17);
+    ctx.fillStyle = "#666"; ctx.font = "11px Arial, sans-serif";
+    ctx.fillText(this.mode === "roll"
+      ? "New samples enter at the right edge (t = 0) and older data scrolls to the left."
+      : "The trace is drawn from left to right; the vertical bar marks the write position and the gap ahead of it erases the oldest data.", 12, 33);
+    if (this.app.paused) {
+      ctx.fillStyle = "#b3261e"; ctx.font = "bold 12px Arial, sans-serif"; ctx.textAlign = "right";
+      ctx.fillText("PAUSED (reception continues)", W - 12, 17); ctx.textAlign = "left";
+    }
+
+    // ----- 그림 영역 -----
+    const mL = 66, mR = 16, mT = 44, mB = 38;
+    const plotX = mL, plotW = W - mL - mR, plotY = mT, plotH = H - mT - mB;
+    if (plotW < 40 || plotH < 30) return;
+
+    this.ensureCfg(src.nch);
+    const chans = [];
+    for (let c = 0; c < src.nch; c++) if (this.cfg[c].on) chans.push(c);
+    if (src.nch === 0 || head <= 0) { this._empty(ctx, plotX, plotY, plotW, plotH, "No data yet. Start the simulator or connect a serial port."); return; }
+    if (chans.length === 0) { this._empty(ctx, plotX, plotY, plotW, plotH, "No channel selected."); return; }
+
+    const Wn = Math.max(2, Math.round(T * src.fs));
+    const segs = this.segmentsFor(src, head, Wn);
+
+    // ----- 창(lane) 배치 -----
+    const lanes = [];
+    if (this.layout === "stack") {
+      const gap = 8, n = chans.length, lh = (plotH - gap * (n - 1)) / n;
+      chans.forEach((c, i) => lanes.push({ y: plotY + i * (lh + gap), h: lh, chs: [c] }));
+    } else lanes.push({ y: plotY, h: plotH, chs: chans });
+    lanes.forEach((ln) => ln.chs.forEach((c) => { this._laneMap[c] = { y: ln.y, h: ln.h }; }));
+
+    // ----- Y 범위 -----
+    const dense = (Wn - 1) <= plotW;                // 화면 픽셀 수 이하의 표본이면 점을 그대로 연결
+    const colCache = {};                            // 표본이 많을 때: 픽셀 열별 최솟값/최댓값을 한 번만 계산해 공유
+    const colsOf = (c, si) => colCache[c * 4 + si] || (colCache[c * 4 + si] = this._cols(src, c, segs[si], Wn, plotW));
+    lanes.forEach((ln, li) => {
+      let lo, hi;
+      if (this.yAuto) {
+        lo = Infinity; hi = -Infinity;
+        for (const c of ln.chs) {
+          const cf = this.cfg[c];
+          segs.forEach((sg, si) => {
+            let mn = Infinity, mx = -Infinity;
+            if (dense) {
+              const buf = src.bufs[c], cap = src.cap;
+              let k = sg.a % cap;
+              for (let i = sg.a; i < sg.b; i++) { const v = buf[k]; if (++k === cap) k = 0; if (v < mn) mn = v; if (v > mx) mx = v; }
+            } else { const cl = colsOf(c, si); mn = cl.rmin; mx = cl.rmax; }
+            const u1 = mn * cf.scale + cf.offset, u2 = mx * cf.scale + cf.offset;
+            lo = Math.min(lo, u1, u2); hi = Math.max(hi, u1, u2);
+          });
+        }
+        if (!isFinite(lo)) { lo = 0; hi = 1; }
+        if (hi - lo < 1e-9) { const m = Math.max(1, Math.abs(hi) * 0.05); lo -= m; hi += m; }
+        const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+        // 범위는 즉시 넓히고 천천히 좁혀서 화면 떨림을 줄인다.
+        const prev = this.laneRange[li];
+        if (prev) { lo = lo < prev.lo ? lo : prev.lo + (lo - prev.lo) * 0.08; hi = hi > prev.hi ? hi : prev.hi + (hi - prev.hi) * 0.08; }
+        this.laneRange[li] = { lo, hi };
+      } else {
+        lo = this.yMin; hi = this.yMax;
+        if (!(hi > lo)) hi = lo + 1;
+      }
+      ln.lo = lo; ln.hi = hi;
+    });
+
+    // ----- 격자, 축, 라벨 -----
+    ctx.font = "11px Arial, sans-serif";
+    const timeTicks = this._timeTicks(T);
+    lanes.forEach((ln, li) => {
+      ctx.strokeStyle = "#999"; ctx.lineWidth = 1; ctx.strokeRect(plotX + 0.5, ln.y + 0.5, plotW, ln.h);
+      const yt = ticksOf(ln.lo, ln.hi, Math.max(3, Math.floor(ln.h / 26)));
+      ln.step = yt.step;
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (const v of yt.list) {
+        const y = ln.y + ln.h - ((v - ln.lo) / (ln.hi - ln.lo)) * ln.h;
+        if (this.grid) { ctx.strokeStyle = "#e4e6ea"; ctx.beginPath(); ctx.moveTo(plotX, Math.round(y) + 0.5); ctx.lineTo(plotX + plotW, Math.round(y) + 0.5); ctx.stroke(); }
+        ctx.strokeStyle = "#999"; ctx.beginPath(); ctx.moveTo(plotX - 4, Math.round(y) + 0.5); ctx.lineTo(plotX, Math.round(y) + 0.5); ctx.stroke();
+        ctx.fillStyle = "#444"; ctx.fillText(fmtTick(v, yt.step), plotX - 7, y);
+      }
+      if (this.grid) {
+        ctx.strokeStyle = "#e4e6ea";
+        for (const tk of timeTicks.list) {
+          const x = plotX + timeTicks.toX(tk) * plotW;
+          ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, ln.y); ctx.lineTo(Math.round(x) + 0.5, ln.y + ln.h); ctx.stroke();
+        }
+      }
+      // 창 이름표(채널 이름과 단위)
+      ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.font = "bold 11px Arial, sans-serif";
+      {
+        ctx.save(); ctx.translate(0, ln.y + ln.h / 2); ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        if (this.layout === "stack") {                       // 창마다 두 줄: 채널 이름(굵게), [단위]
+          const c = ln.chs[0];
+          ctx.fillStyle = COLORS[c % COLORS.length];
+          ctx.font = "bold 11px Arial, sans-serif"; ctx.fillText(src.chName(c), 0, 9);
+          ctx.font = "10px Arial, sans-serif"; ctx.fillText("[" + this.cfg[c].unit + "]", 0, 21);
+        } else {
+          const units = Array.from(new Set(ln.chs.map((c) => this.cfg[c].unit)));
+          ctx.fillStyle = "#444"; ctx.font = "11px Arial, sans-serif";
+          ctx.fillText("Value [" + (units.length === 1 ? units[0] : "mixed units") + "]", 0, 14);
+        }
+        ctx.restore();
+      }
+      ctx.font = "11px Arial, sans-serif";
+    });
+    // 시간축 눈금과 라벨 (맨 아래 창 기준)
+    const last = lanes[lanes.length - 1], axY = last.y + last.h;
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (const tk of timeTicks.list) {
+      const x = plotX + timeTicks.toX(tk) * plotW;
+      ctx.strokeStyle = "#999"; ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, axY); ctx.lineTo(Math.round(x) + 0.5, axY + 4); ctx.stroke();
+      ctx.fillStyle = "#444"; ctx.fillText(fmtTick(tk, timeTicks.step), x, axY + 6);
+    }
+    ctx.fillStyle = "#444"; ctx.font = "11px Arial, sans-serif";
+    ctx.fillText(this.mode === "roll" ? (this.app.paused ? "Time [s]  (0 = paused view position)" : "Time [s]  (0 = latest sample)") : "Time within sweep [s]", plotX + plotW / 2, axY + 20);
+
+    // ----- 파형 -----
+    lanes.forEach((ln) => {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(plotX, ln.y, plotW, ln.h); ctx.clip();
+      for (const c of ln.chs) {
+        const cf = this.cfg[c];
+        ctx.strokeStyle = COLORS[c % COLORS.length]; ctx.lineWidth = 1.3; ctx.lineJoin = "round";
+        ctx.setLineDash(this.layout === "overlay" ? DASHES[c % DASHES.length] : []);
+        segs.forEach((sg, si) => this._drawSeg(ctx, src, c, cf, sg, Wn, plotX, plotW, ln, dense, dense ? null : colsOf(c, si)));
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    });
+    // ----- 스윕 막대 (쓰기 위치) -----
+    if (this.mode === "sweep") {
+      const gap = Math.max(2, Math.ceil(Wn * 0.02));
+      const x0 = plotX + (this._sweepP / (Wn - 1)) * plotW;
+      const x1 = plotX + (Math.min(this._sweepP + gap, Wn - 1) / (Wn - 1)) * plotW;
+      ctx.fillStyle = "rgba(90,90,90,0.10)";
+      lanes.forEach((ln) => ctx.fillRect(x0, ln.y, Math.max(1, x1 - x0), ln.h));
+      ctx.strokeStyle = "#444"; ctx.lineWidth = 1.5;
+      lanes.forEach((ln) => { ctx.beginPath(); ctx.moveTo(Math.round(x0) + 0.5, ln.y); ctx.lineTo(Math.round(x0) + 0.5, ln.y + ln.h); ctx.stroke(); });
+    }
+
+    // ----- 범례 (겹침 배치에서만) -----
+    if (this.layout === "overlay") {
+      const rowH = 15, bw = 128, bh = chans.length * rowH + 8;
+      const bx = plotX + plotW - bw - 6, by = plotY + 6;
+      ctx.fillStyle = "rgba(255,255,255,0.88)"; ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = "#bbb"; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, bw, bh);
+      chans.forEach((c, i) => {
+        const y = by + 4 + i * rowH + rowH / 2;
+        ctx.strokeStyle = COLORS[c % COLORS.length]; ctx.lineWidth = 1.6; ctx.setLineDash(DASHES[c % DASHES.length]);
+        ctx.beginPath(); ctx.moveTo(bx + 6, y); ctx.lineTo(bx + 34, y); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = "#222"; ctx.font = "11px Arial, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText(src.chName(c), bx + 40, y);
+      });
+    }
+  }
+
+  _empty(ctx, x, y, w, h, msg) {
+    ctx.strokeStyle = "#999"; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+    ctx.fillStyle = "#777"; ctx.font = "13px Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(msg, x + w / 2, y + h / 2);
+  }
+
+  // 시간축 눈금: 값 tk를 [0,1] 위치로 바꾸는 함수 toX를 함께 돌려준다.
+  _timeTicks(T) {
+    const lo = this.mode === "roll" ? -T : 0, hi = this.mode === "roll" ? 0 : T;
+    const t = ticksOf(lo, hi, 8);
+    return { list: t.list, step: t.step, toX: (v) => (v - lo) / (hi - lo) };
+  }
+
+  // 표본 번호 구간을 픽셀 열(column)별 최솟값/최댓값(원시값)으로 줄인다. (표본 수 > 픽셀 수일 때)
+  _cols(src, c, sg, Wn, plotW) {
+    const buf = src.bufs[c], cap = src.cap, xScale = plotW / (Wn - 1);
+    const mn = new Float32Array(plotW).fill(Infinity), mx = new Float32Array(plotW).fill(-Infinity);
+    let k = sg.a % cap;
+    for (let i = sg.a; i < sg.b; i++) {
+      const v = buf[k]; if (++k === cap) k = 0;
+      const cx = Math.min(plotW - 1, Math.floor((sg.pos0 + (i - sg.a)) * xScale));
+      if (v < mn[cx]) mn[cx] = v;
+      if (v > mx[cx]) mx[cx] = v;
+    }
+    let cLo = plotW, cHi = -1, rmin = Infinity, rmax = -Infinity;
+    for (let x = 0; x < plotW; x++) {
+      if (mn[x] === Infinity) continue;
+      if (x < cLo) cLo = x;
+      cHi = x;
+      if (mn[x] < rmin) rmin = mn[x];
+      if (mx[x] > rmax) rmax = mx[x];
+    }
+    return { mn, mx, cLo, cHi, rmin, rmax };
+  }
+
+  // 한 구간을 그린다. 표본이 픽셀보다 많으면 픽셀 열마다 최솟값과 최댓값만 그린다.
+  _drawSeg(ctx, src, c, cf, sg, Wn, plotX, plotW, ln, dense, cl) {
+    const sc = cf.scale, of = cf.offset;
+    const ySpan = ln.hi - ln.lo;
+    const Y = (u) => ln.y + ln.h - ((u - ln.lo) / ySpan) * ln.h;
+    ctx.beginPath();
+    if (dense) {
+      const buf = src.bufs[c], cap = src.cap, xScale = plotW / (Wn - 1);
+      let k = sg.a % cap, first = true;
+      for (let i = sg.a; i < sg.b; i++) {
+        const v = buf[k]; if (++k === cap) k = 0;
+        const x = plotX + (sg.pos0 + (i - sg.a)) * xScale, y = Y(v * sc + of);
+        if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
+      }
+    } else {
+      let lastY = 0, started = false;
+      for (let cx = cl.cLo; cx <= cl.cHi; cx++) {
+        if (cl.mn[cx] === Infinity) continue;
+        const ya = Y(cl.mn[cx] * sc + of), yb = Y(cl.mx[cx] * sc + of);   // 배율이 음수여도 안전하게 위아래를 정한다
+        const yHi = Math.min(ya, yb), yLo = Math.max(ya, yb);
+        const x = plotX + cx + 0.5;
+        if (!started) { ctx.moveTo(x, yLo); ctx.lineTo(x, yHi); lastY = yHi; started = true; continue; }
+        if (Math.abs(lastY - yLo) <= Math.abs(lastY - yHi)) { ctx.lineTo(x, yLo); ctx.lineTo(x, yHi); lastY = yHi; }
+        else { ctx.lineTo(x, yHi); ctx.lineTo(x, yLo); lastY = yLo; }
+      }
+    }
+    ctx.stroke();
+  }
+}
+
+/* =====================================================================
+ * 5. 응용 프로그램 (App): 입력 연결, 패널 관리, 상태 표시줄
+ * ===================================================================== */
+const VERSION_TAG = "M2 v12";
+function stampOf(d, pretty) {
+  const p = (n) => String(n).padStart(2, "0");
+  const ymd = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()), hms = p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  return pretty ? d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) : ymd + "_" + hms;
+}
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+const app = {
+  src: new Source(0),
+  // 기록기(Recorder): 화면 버퍼(125 s)와 별개로, 시작부터 정지까지의 모든 표본을 보관한다.
+  rec: { on: false, n: 0, chunks: [], cur: null, curN: 0, nch: 0, fs: 0, names: [], t0: null, saved: true },
+  REC_ROWS: 8192, REC_MAX_FLOATS: 8 * 1000 * 3600,    // 8채널 x 1 kHz x 1시간 = 2880만 값 (약 115 MB)
+  panels: [],
+  panelSeq: 0,
+  paused: false,
+  pausedHead: 0,
+  logLines: [],
+  logDirty: false,
+  inputKind: "none", inputBaud: "",
+  get inputName() { return this.inputKind === "sim" ? _T("시뮬레이터") : this.inputKind === "serial" ? _T("시리얼 ") + this.inputBaud + " baud" : _T("없음"); },
+  port: null, reader: null, keepReading: false,
+
+  // 일시정지 중에는 화면의 기준 위치(head)를 고정한다.
+  headOf(src) { return this.paused ? Math.min(this.pausedHead, src.written) : src.written; },
+
+  log(text, level) {
+    this.logLines.push({ t: nowStr(), text, level: level || "info" });
+    if (this.logLines.length > 400) this.logLines.splice(0, this.logLines.length - 400);
+    this.logDirty = true;
+  },
+
+  addPanel(mode, layout) {
+    const p = new StripPanel(this, ++this.panelSeq, mode, layout);
+    this.panels.push(p);
+    $("panels").appendChild(p.el);
+    return p;
+  },
+  removePanel(p) {
+    const i = this.panels.indexOf(p);
+    if (i >= 0) { p.destroy(); this.panels.splice(i, 1); }
+  },
+
+  // ---- 지난 구간 보기(Review) ----
+  // 정지하거나 입력이 끝난 뒤 슬라이더로 화면 기준 위치(head)를 과거로 옮긴다. 움직이면 자동으로 정지 상태가 된다.
+  reviewRange() {
+    const s = this.src;
+    if (!s.nch || !this.panels.length) return null;
+    const oldest = Math.max(0, s.written - s.cap);
+    const minWn = Math.min(...this.panels.map((p) => p.winSamples(s)));
+    return { lo: Math.min(s.written, oldest + minWn), hi: s.written, page: minWn };
+  },
+  setReview(head) {
+    const r = this.reviewRange(); if (!r) return;
+    if (!this.paused) this.setPaused(true);
+    this.pausedHead = Math.round(Math.max(r.lo, Math.min(r.hi, head)));
+    this.panels.forEach((p) => p.touch());
+    this.updateReview();
+  },
+  moveReview(delta) {
+    const r = this.reviewRange(); if (!r) return;
+    this.setReview((this.paused ? this.pausedHead : r.hi) + delta);
+  },
+  updateReview() {
+    const r = this.reviewRange(), sl = $("rvSlider"), info = $("rvInfo");
+    if (!r || r.hi <= r.lo) {
+      sl.disabled = true; sl.min = 0; sl.max = 0; sl.value = 0;
+      info.textContent = this.src.nch ? _T("데이터가 한 화면보다 짧아 이동할 수 없습니다") : _T("데이터 없음"); info.className = "";
+      $("rvLive").disabled = !this.paused;
+      return;
+    }
+    if (this.paused && this.pausedHead < r.lo) { this.pausedHead = r.lo; this.panels.forEach((p) => p.touch()); }   // 덮어쓰인 구간 보정
+    sl.disabled = false; sl.min = r.lo; sl.max = r.hi;
+    sl.value = this.paused ? Math.min(this.pausedHead, r.hi) : r.hi;
+    const back = (r.hi - (this.paused ? this.pausedHead : r.hi)) / this.src.fs;
+    info.textContent = this.paused ? _T("정지 · 실시간보다 ") + back.toFixed(1) + _T(" s 전") : _T("실시간 (Live)");
+    info.className = this.paused ? "on" : "";
+    $("rvLive").disabled = !this.paused;
+  },
+
+  // 언어를 바꾼 뒤, 코드가 직접 쓰는 글자를 다시 쓴다.
+  refreshDynamicTexts() {
+    $("btnPause").textContent = this.paused ? _T("재개") : _T("일시정지");
+    $("btnSim").textContent = this.sim && this.sim.running ? _T("시뮬레이터 정지") : _T("시뮬레이터 시작");
+    $("btnSerial").textContent = this.port ? _T("연결 해제") : _T("연결");
+    this.recUI();
+    this.panels.forEach((p) => { p.rebuildTable(true); p.rebuildSide(true); p.touch(); });
+    this.logDirty = true; this.updateStatus(); this.updateReview();
+  },
+
+  setPaused(v) {
+    this.paused = v;
+    this.pausedHead = this.src.written;
+    $("btnPause").textContent = v ? _T("재개") : _T("일시정지");
+    $("btnPause").classList.toggle("on", v);
+    this.panels.forEach((p) => p.touch());
+    if ($("rvInfo")) this.updateReview();
+  },
+
+  // ---- 기록(Record) ----
+  startRec() {
+    const r = this.rec;
+    if (r.n > 0 && !r.saved && !confirm(_T("이전 기록이 아직 저장되지 않았습니다. 지우고 새로 기록하시겠습니까?"))) return;
+    Object.assign(r, { on: true, n: 0, chunks: [], cur: null, curN: 0, nch: 0, fs: 0, names: [], t0: null, saved: true });
+    this.log(_T("기록을 시작했습니다. (첫 표본부터 저장합니다)"), "ok");
+    this.recUI();
+  },
+  stopRec(why) {
+    const r = this.rec; if (!r.on) return;
+    r.on = false; this.refreshRecNames();
+    this.log(_T("기록을 정지했습니다: ") + r.n + _T("행 (") + (r.fs ? (r.n / r.fs).toFixed(2) : "0") + " s)" + (why ? " - " + why : ""), why ? "warn" : "ok");
+    this.recUI();
+  },
+  refreshRecNames() {
+    const r = this.rec, s = this.src;
+    if (r.n > 0 && s.nch === r.nch) r.names = Array.from({ length: r.nch }, (_, c) => s.chName(c));
+  },
+  recPush(v) {
+    const r = this.rec;
+    if (r.n === 0) {
+      r.nch = v.length; r.fs = this.src.fs; r.t0 = new Date(); r.saved = false;
+      r.names = Array.from({ length: v.length }, (_, c) => this.src.chName(c));
+    } else if (v.length !== r.nch || this.src.fs !== r.fs) {
+      this.stopRec(_T("채널 수 또는 표본화율(fs)이 바뀌어 중단하였습니다.")); return;
+    }
+    if (!r.cur || r.curN === this.REC_ROWS) { r.cur = new Float32Array(this.REC_ROWS * r.nch); r.chunks.push(r.cur); r.curN = 0; }
+    r.cur.set(v, r.curN * r.nch); r.curN++; r.n++;
+    if (r.n * r.nch >= this.REC_MAX_FLOATS) this.stopRec(_T("메모리 한도에 도달하여 중단하였습니다. 저장해 주십시오."));
+  },
+  saveRec() {
+    const r = this.rec;
+    if (r.n === 0) { this.log(_T("저장할 기록이 없습니다."), "warn"); return; }
+    this.refreshRecNames();
+    const dec = Math.min(9, Math.max(3, Math.ceil(Math.log10(r.fs)) + 3));
+    const parts = ["t_s," + r.names.join(",") + "\r\n"];
+    let i = 0;
+    for (let k = 0; k < r.chunks.length; k++) {
+      const ch = r.chunks[k], rows = (k === r.chunks.length - 1) ? r.curN : this.REC_ROWS;
+      const lines = new Array(rows);
+      for (let j = 0; j < rows; j++, i++) {
+        let line = (i / r.fs).toFixed(dec);
+        for (let c = 0; c < r.nch; c++) line += "," + (+ch[j * r.nch + c].toPrecision(7));
+        lines[j] = line;
+      }
+      parts.push(lines.join("\r\n") + "\r\n");
+    }
+    const name = "serial_record_" + stampOf(r.t0, false) + "_" + r.fs + "Hz.csv";
+    downloadBlob(new Blob(parts, { type: "text/csv" }), name);
+    r.saved = true;
+    this.log(_T("기록을 저장했습니다: ") + name + " (" + r.n + _T("행, ") + r.nch + _T("채널)"), "ok");
+    this.recUI();
+  },
+  fmtDur(sec) {
+    return sec >= 3600 ? (sec / 3600).toFixed(1) + _T(" 시간") : sec >= 60 ? Math.round(sec / 60) + _T(" 분") : Math.round(sec) + _T(" 초");
+  },
+  recCapUI() {
+    const r = this.rec, nch = r.n ? r.nch : this.src.nch, fs = r.n ? r.fs : this.src.fs;
+    let t = _T("최대 기록: <b>8채널 · 1 kHz 기준 1시간</b>");
+    if (nch > 0 && fs > 0) t += _T("<br>현재 설정(") + nch + _T("채널 · ") + fs + _T(" Hz) 최대 <b>") + this.fmtDur(this.REC_MAX_FLOATS / (nch * fs)) + "</b>";
+    $("recCap").innerHTML = t;
+  },
+  recUI() {
+    this.recCapUI();
+    const r = this.rec;
+    $("btnRec").textContent = r.on ? _T("기록 정지") : _T("기록 시작");
+    $("btnRec").classList.toggle("on", r.on);
+    $("btnRecSave").disabled = r.n === 0;
+    $("recInfo").textContent = (r.on ? _T("● 기록 중 ") : r.n ? _T("기록 ") : _T("기록 없음 ")) + (r.n ? (r.n / (r.fs || 1)).toFixed(1) + " s · " + r.n + _T("행") : "");
+    $("recInfo").style.color = r.on ? "#c0392b" : "#666";
+  },
+
+  // 새 입력을 시작하기 전에 데이터와 파서 상태를 초기화한다.
+  resetData() {
+    if (this.rec.on && this.rec.n > 0) this.stopRec(_T("데이터를 지우거나 입력을 바꾸어 중단하였습니다."));
+    this.src = new Source(0, { fs: +$("fsManual").value || 500 });
+    this.src.fsOrigin = "default";
+    this.parser = this.makeParser();
+    this.setPaused(false);
+    this.panels.forEach((p) => { p.laneRange = []; p._tabKey = null; p.touch(); });
+  },
+
+  makeParser() {
+    const self = this;
+    return new TextParser({
+      sample: (v) => { const ok = self.src.addRow(v); if (ok && self.rec.on) self.recPush(v); return ok; },
+      names: (a) => { if (self.src.setNames(a)) self.log(_T("채널 이름: ") + a.join(", "), "ok"); },
+      fs: (v) => {
+        self.src.setFs(v, "device");
+        $("fsManual").value = v;
+        self.log(_T("표본화율(fs) = ") + v + _T(" Hz (#fs 줄)"), "ok");
+        return true;
+      },
+      frame: (fr) => { self.lastFrame = fr; },
+      log: (t, lv) => self.log(t, lv)
+    });
+  },
+
+  /* ---------- 시뮬레이터 ---------- */
+  toggleSim() {
+    if (this.sim.running) { this.stopSim(); return; }
+    this.stopSerial();
+    this.resetData();
+    this.sim.parser = this.parser;
+    const preset = $("simPreset").value;
+    const p = {
+      f: clamp(+$("simF").value || 5, 0.1, 5000),
+      fs: clamp(+$("simFs").value || 500, 20, MAX_FS),
+      noise: clamp(+$("simNoise").value || 0, 0, 5),
+      inject: $("simInject").checked
+    };
+    $("simFs").value = p.fs;                  // 상한(1 kHz)으로 조정된 값을 입력란에도 반영
+    this.sim.start(preset, p);
+    this.inputKind = "sim";
+    $("btnSim").textContent = _T("시뮬레이터 정지"); $("btnSim").classList.add("on");
+    this.log(_T("시뮬레이터 시작: ") + preset + ", f=" + p.f + " Hz, fs=" + p.fs + " Hz", "ok");
+  },
+  stopSim() {
+    if (!this.sim.running) return;
+    this.sim.stop();
+    this.inputKind = "none";
+    $("btnSim").textContent = _T("시뮬레이터 시작"); $("btnSim").classList.remove("on");
+    this.log(_T("시뮬레이터 정지"), "info");
+  },
+
+  /* ---------- Web Serial ---------- */
+  async toggleSerial() {
+    if (this.port) { await this.stopSerial(); return; }
+    if (!("serial" in navigator)) { this.log(_T("이 브라우저는 Web Serial을 지원하지 않습니다. Chrome 또는 Edge 데스크톱을 사용해 주십시오."), "err"); this.openLog(); return; }
+    let port;
+    try { port = await navigator.serial.requestPort(); }
+    catch (e) { this.log(_T("포트 선택 취소 또는 실패: ") + e.message, "warn"); return; }
+    try { await port.open({ baudRate: +$("baud").value, bufferSize: 65536 }); }
+    catch (e) { this.log(_T("포트 열기 실패: ") + e.message, "err"); this.openLog(); return; }
+    this.stopSim();
+    this.resetData();
+    this.port = port; this.keepReading = true;
+    this.inputKind = "serial"; this.inputBaud = $("baud").value;
+    $("btnSerial").textContent = _T("연결 해제"); $("btnSerial").classList.add("on");
+    this.log(_T("시리얼 연결: ") + $("baud").value + " baud", "ok");
+    this.readLoop(port);
+  },
+  async readLoop(port) {
+    while (port.readable && this.keepReading) {
+      const reader = port.readable.getReader();
+      this.reader = reader;
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) this.parser.feed(value);
+        }
+      } catch (e) { this.log(_T("수신 오류: ") + e.message, "err"); }
+      finally { reader.releaseLock(); this.reader = null; }
+    }
+  },
+  async stopSerial() {
+    if (!this.port) return;
+    this.keepReading = false;
+    try { if (this.reader) await this.reader.cancel(); } catch (e) { /* 무시 */ }
+    try { await this.port.close(); } catch (e) { this.log(_T("포트 닫기 오류: ") + e.message, "warn"); }
+    this.port = null;
+    this.inputKind = "none";
+    $("btnSerial").textContent = _T("연결"); $("btnSerial").classList.remove("on");
+    this.log(_T("시리얼 연결 해제"), "info");
+  },
+
+  openLog() { $("logbox").open = true; },
+
+  /* ---------- 상태 표시줄 (0.5 s 주기) ---------- */
+  statPrev: { bytes: 0, samples: 0, t: performance.now() },
+  updateStatus() {
+    const st = this.parser.stats, now = performance.now();
+    const dt = (now - this.statPrev.t) / 1000 || 1;
+    $("stBps").textContent = Math.round((st.bytes - this.statPrev.bytes) / dt);
+    $("stSps").textContent = Math.round((st.samples - this.statPrev.samples) / dt);
+    this.statPrev = { bytes: st.bytes, samples: st.samples, t: now };
+    const s = this.src;
+    $("stInput").textContent = this.inputName;
+    $("stCh").textContent = s.nch ? s.nch + " (" + Array.from({ length: s.nch }, (_, c) => s.chName(c)).join(", ") + ")" : "-";
+    $("stFs").textContent = s.fs + " Hz (" + (s.fsOrigin === "device" ? _T("장치") : s.fsOrigin === "manual" ? _T("수동") : _T("기본")) + ")";
+    $("stBuf").textContent = s.nch ? (Math.min(s.written, s.cap) / s.fs).toFixed(0) + " / " + (s.cap / s.fs).toFixed(0) + " s" : "-";
+    if (this.rec.on) { this.refreshRecNames(); this.recUI(); } else this.recCapUI();
+    $("stErr").textContent = st.errors;
+    $("stLog").textContent = st.logs;
+    $("stFrm").textContent = st.frames;
+    $("stPk").textContent = st.packets;
+    $("stCrc").textContent = st.crcErr;
+    $("stLost").textContent = st.lostPk + st.lostFr;
+    $("fsOrigin").textContent = _T("(현재: ") + (s.fsOrigin === "device" ? _T("장치 #fs") : s.fsOrigin === "manual" ? _T("수동") : _T("기본값")) + ")";
+    if (this.logDirty) {
+      this.logDirty = false;
+      const pre = $("log");
+      const stick = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8;
+      pre.innerHTML = this.logLines.map((l) => '<span class="lv-' + l.level + '">[' + l.t + "] " + l.text.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span>").join("\n");
+      if (stick) pre.scrollTop = pre.scrollHeight;
+      $("logCount").textContent = "(" + this.logLines.length + _T("줄)");
+    }
+  },
+
+  /* ---------- 그리기 루프: 약 30 fps ---------- */
+  fpsCount: 0, fpsT: performance.now(), lastDraw: 0,
+  loop(now) {
+    requestAnimationFrame((t) => app.loop(t));
+    if (now - this.lastDraw < 20) return;       // 약 30 fps 상한 (60 Hz 화면에서는 2프레임마다 1회)
+    this.lastDraw = now;
+    let drew = 0;
+    for (const p of this.panels) if (p.render()) drew++;
+    if (drew) this.fpsCount++;
+    if (now - this.fpsT >= 1000) {
+      $("stFps").textContent = Math.round((this.fpsCount * 1000) / (now - this.fpsT));
+      this.fpsCount = 0; this.fpsT = now;
+    }
+  }
+};
+
+/* =====================================================================
+ * 6. 자체 시험 (Self-test): 파서와 저장소, 시뮬레이터, 화면 배치 함수를 기대값과 비교
+ * ===================================================================== */
+function runSelfTest() {
+  const results = [];
+  const ok = (name, cond, detail) => results.push({ name, pass: !!cond, detail: cond ? "" : (detail || "") });
+  const enc = new TextEncoder();
+  // 격리된 저장소와 파서를 만든다 (실제 화면 상태에 영향을 주지 않는다).
+  function rig(opts) {
+    const src = new Source(0, opts);
+    const logs = [];
+    const parser = new TextParser({
+      sample: (v) => src.addRow(v), names: (a) => src.setNames(a),
+      fs: (v) => { src.setFs(v, "device"); return true; }, log: (t, lv) => logs.push({ t, lv })
+    });
+    return { src, parser, logs };
+  }
+  const feedBytes = (r, str, chunk) => {
+    const u8 = enc.encode(str);
+    for (let p = 0; p < u8.length; p += chunk) r.parser.feed(u8.subarray(p, p + chunk));
+  };
+
+  // T1: 기본 CSV 한 줄
+  { const r = rig(); feedBytes(r, "1234,2048,-12\n", 1000);
+    ok(_T("T1 기본 CSV 줄"), r.src.nch === 3 && r.src.written === 1 && r.src.get(0, 0) === 1234 && r.src.get(1, 0) === 2048 && r.src.get(2, 0) === -12, "nch=" + r.src.nch); }
+  // T2: 1바이트씩 끊어 받기 + CRLF
+  { const r = rig(); feedBytes(r, "12,34\r\n56,78\r\n", 1);
+    ok(_T("T2 1바이트 조각, CRLF"), r.src.written === 2 && r.src.get(0, 0) === 12 && r.src.get(1, 0) === 34 && r.src.get(0, 1) === 56 && r.src.get(1, 1) === 78, "written=" + r.src.written); }
+  // T3: #names, #fs
+  { const r = rig(); feedBytes(r, "#names,ECG,PPG,AX\n#fs,250\n1,2,3\n", 5);
+    ok("T3 #names/#fs", r.src.names.join() === "ECG,PPG,AX" && r.src.fs === 250 && r.src.fsOrigin === "device" && r.src.nch === 3, JSON.stringify(r.src.names) + " fs=" + r.src.fs); }
+  // T4: 로그 줄
+  { const r = rig(); feedBytes(r, "boot ok\n1,2\n", 3);
+    ok(_T("T4 로그 줄 분리"), r.parser.stats.logs === 1 && r.src.written === 1 && r.logs[0].t === "boot ok", JSON.stringify(r.logs)); }
+  // T5: 형식 오류
+  { const r = rig(); feedBytes(r, "12,,5\n12,abc\n1 2 3\n7,8\n", 4);
+    ok(_T("T5 형식 오류 3건 계수"), r.parser.stats.errors === 3 && r.src.written === 1, "errors=" + r.parser.stats.errors + " written=" + r.src.written); }
+  // T6: 빈 줄, 실수, 지수 표기
+  { const r = rig(); feedBytes(r, "\n\n1.5,-2.25e2\n+3,.5\n", 7);
+    ok(_T("T6 실수/지수/부호"), r.src.written === 2 && r.src.get(1, 0) === -225 && r.src.get(0, 1) === 3 && r.src.get(1, 1) === 0.5, "written=" + r.src.written); }
+  // T7: 채널 수 변경 (같은 새 채널 수 3줄 연속이면 재설정)
+  { const r = rig(); feedBytes(r, "1,2\n3,4\n5,6,7\n8,9,10\n11,12,13\n", 6);
+    ok(_T("T7 채널 수 재설정"), r.src.nch === 3 && r.src.written === 1 && r.parser.stats.errors === 2 && r.src.get(2, 0) === 13, "nch=" + r.src.nch + " written=" + r.src.written + " err=" + r.parser.stats.errors); }
+  // T8: 링 버퍼 순환
+  { const r = rig({ cap: 1000 }); let s = "";
+    for (let i = 0; i < 2500; i++) s += i + "," + (-i) + "\n";
+    feedBytes(r, s, 997);
+    const w = r.src.written;
+    ok(_T("T8 링 버퍼 순환"), w === 2500 && r.src.has(1500) && !r.src.has(1499) && r.src.get(0, 2499) === 2499 && r.src.get(1, 1500) === -1500, "written=" + w); }
+  // T9: 너무 긴 줄 버리고 다음 줄 복구
+  { const r = rig(); feedBytes(r, "9".repeat(3000) + "\n5,6\n", 500);
+    ok(_T("T9 긴 줄 폐기 후 복구"), r.parser.stats.errors === 1 && r.src.written === 1 && r.src.get(0, 0) === 5, "errors=" + r.parser.stats.errors + " written=" + r.src.written); }
+  // T10: 프레임 줄 건너뜀
+  { const r = rig(); feedBytes(r, "@F,1,7,1,2,0,0.488,3,0.1,0.8,0.2\n4,5\n", 9);
+    ok(_T("T10 @F 줄 건너뜀"), r.parser.stats.frames === 1 && r.src.written === 1 && r.parser.stats.errors === 0); }
+  // T11: 시뮬레이터 정현파 프리셋을 파서로 통과시켜 기대값과 비교 (잡음 0)
+  { const r = rig(); const p = { f: 5, fs: 500, noise: 0 };
+    const lines = ["#names,SINE,NOISY,MIX", "#fs,500"];
+    for (let i = 0; i < 1000; i++) lines.push(Simulator.valuesAt("sine", i, p, null).join(","));
+    feedBytes(r, lines.join("\r\n") + "\r\n", 37);
+    let bad = 0;
+    for (let i = 0; i < 1000; i++) { const e = Simulator.valuesAt("sine", i, p, null); for (let c = 0; c < 3; c++) if (r.src.get(c, i) !== e[c]) bad++; }
+    ok(_T("T11 시뮬레이터→파서→저장소 일치"), r.src.written === 1000 && bad === 0 && r.parser.stats.errors === 0, "written=" + r.src.written + " bad=" + bad); }
+  // T12: 스윕 배치 함수
+  { const a = sweepLayout(25, 10, 2), b = sweepLayout(30, 10, 2);
+    ok("T12 sweepLayout", a.p === 5 && a.base === 20 && a.prevStart === 7 && b.p === 0 && b.base === 30 && b.prevStart === 2, JSON.stringify([a, b])); }
+  // T13: 생체 신호 생성기 R파 주기 (72 bpm 부근)
+  { const bg = new BioGen(); const fs = 500; const ecg = []; for (let i = 0; i < fs * 12; i++) ecg.push(bg.sample(i / fs, 0)[0]);
+    let peaks = 0; for (let i = 2; i < ecg.length - 2; i++) if (ecg[i] > 2800 && ecg[i] >= ecg[i - 1] && ecg[i] > ecg[i + 1]) peaks++;
+    ok(_T("T13 ECG R파 개수(12 s, 약 14±2)"), peaks >= 12 && peaks <= 16, "peaks=" + peaks); }
+
+  // ---- M2: 바이너리 패킷 시험 ----
+  const mkPkt = (type, body) => {
+    const len = body.length, b = new Uint8Array(6 + len + 2);
+    b.set([0xA5, 0x5A, 1, type, len & 255, len >> 8]); b.set(body, 6);
+    const c = crc16(b, 2, 6 + len); b[6 + len] = c & 255; b[7 + len] = c >> 8; return b;
+  };
+  const mkStream = (src, nch, seq, ns, fs, vals) => {          // int16 스트림
+    const body = new Uint8Array(12 + vals.length * 2), dv = new DataView(body.buffer);
+    body[0] = src; body[1] = nch; body[2] = 0; dv.setUint16(4, seq, true); dv.setUint16(6, ns, true); dv.setFloat32(8, fs, true);
+    vals.forEach((v, i) => dv.setInt16(12 + 2 * i, v, true)); return mkPkt(1, body);
+  };
+  const feedRaw = (r, u8, chunk) => { for (let q = 0; q < u8.length; q += chunk) r.parser.feed(u8.subarray(q, q + chunk)); };
+  const cat = (...a) => { const o = new Uint8Array(a.reduce((x, y) => x + y.length, 0)); let q = 0; a.forEach((y) => { o.set(y, q); q += y.length; }); return o; };
+  function rigB(opts) {
+    const r = rig(opts); r.frames = [];
+    r.parser = new TextParser({
+      sample: (v) => r.src.addRow(v), names: (a) => r.src.setNames(a),
+      fs: (v) => { r.src.setFs(v, "device"); return true; }, frame: (f) => r.frames.push(f), log: (t, lv) => r.logs.push({ t, lv })
+    });
+    return r;
+  }
+  // T14: CRC 표준 검사값
+  { const t = enc.encode("123456789"); ok(_T("T14 CRC16 검사값 0x29B1"), crc16(t, 0, t.length) === 0x29B1, crc16(t, 0, t.length).toString(16)); }
+  // T15: 스트림 패킷 (한 번에 / 1바이트씩)
+  for (const chunk of [1000, 1, 7]) {
+    const r = rigB(); feedRaw(r, cat(mkStream(0, 2, 0, 3, 500, [1, -1, 256, -256, 32767, -32768])), chunk);
+    ok(_T("T15 스트림 패킷 조각=") + chunk, r.src.nch === 2 && r.src.written === 3 && r.src.fs === 500 && r.src.get(0, 0) === 1 && r.src.get(1, 0) === -1 && r.src.get(0, 2) === 32767 && r.src.get(1, 2) === -32768 && r.parser.stats.errors === 0, JSON.stringify(r.parser.stats));
+  }
+  // T16: 텍스트와 바이너리 혼합 (본문에 0x0A가 들어 있어도 된다)
+  { const r = rigB(); feedRaw(r, cat(enc.encode("#names,A,B\n#fs,100\nboot\n"), mkStream(0, 2, 0, 2, 100, [10, 10, 3, 4]), enc.encode("5,6\n")), 5);
+    ok(_T("T16 텍스트+바이너리 혼합"), r.src.written === 3 && r.src.names.join() === "A,B" && r.src.get(0, 0) === 10 && r.src.get(1, 2) === 6 && r.parser.stats.errors === 0, JSON.stringify(r.parser.stats)); }
+  // T17: SEQ 누락 계수
+  { const r = rigB(); feedRaw(r, cat(mkStream(0, 1, 5, 1, 100, [1]), mkStream(0, 1, 9, 1, 100, [2]), mkStream(0, 1, 10, 1, 100, [3])), 1000);
+    ok(_T("T17 SEQ 누락 3개 계수"), r.parser.stats.lostPk === 3 && r.src.written === 3, JSON.stringify(r.parser.stats)); }
+  // T18: CRC 오류 패킷은 버리고 다음 패킷에서 복구
+  { const r = rigB(); const bad = mkStream(0, 1, 0, 2, 100, [7, 8]); bad[19] ^= 0x55;
+    feedRaw(r, cat(mkStream(0, 1, 0, 1, 100, [1]), bad, mkStream(0, 1, 2, 1, 100, [9])), 3);
+    ok(_T("T18 CRC 오류 복구"), r.parser.stats.crcErr === 1 && r.src.written === 2 && r.src.get(0, 1) === 9, JSON.stringify(r.parser.stats)); }
+  // T19: 잡음 바이트(A5 단독) 뒤에도 텍스트가 복구된다
+  { const r = rigB(); feedRaw(r, cat(enc.encode("1,2\n"), new Uint8Array([0xA5, 0x00, 0x41]), enc.encode("\n3,4\n5,6\n")), 4);
+    ok(_T("T19 잡음 뒤 텍스트 복구"), r.src.written >= 2 && r.src.get(0, r.src.written - 1) === 5, JSON.stringify(r.parser.stats)); }
+  // T20: 프레임 패킷과 @F 줄
+  { const r = rigB(); const body = new Uint8Array(16 + 3 * 4), dv = new DataView(body.buffer);
+    body[0] = 0; dv.setUint16(1, 4, true); body[3] = 1; body[4] = 3; body[5] = 2; dv.setUint16(6, 3, true); dv.setFloat32(8, 0, true); dv.setFloat32(12, 0.5, true);
+    [1.5, 2.5, 3.5].forEach((v, i) => dv.setFloat32(16 + 4 * i, v, true));
+    feedRaw(r, cat(mkPkt(2, body), enc.encode("@F,0,5,1,2,0,0.5,2,7,8\n")), 6);
+    ok(_T("T20 프레임 패킷+@F 줄"), r.frames.length === 2 && r.frames[0].y[2] === 3.5 && r.frames[0].dx === 0.5 && r.frames[1].fid === 5 && r.frames[1].y[1] === 8 && r.parser.stats.errors === 0, JSON.stringify(r.parser.stats)); }
+
+  const pass = results.filter((x) => x.pass).length;
+  return { pass, total: results.length, results };
+}
+
+/* =====================================================================
+ * 7. 시작
+ * ===================================================================== */
+(function init() {
+  app.parser = app.makeParser();
+  app.sim = new Simulator(app.parser);
+
+  $("btnSim").onclick = () => app.toggleSim();
+  $("btnSerial").onclick = () => app.toggleSerial();
+  $("btnPause").onclick = () => app.setPaused(!app.paused);
+  $("btnRec").onclick = () => (app.rec.on ? app.stopRec() : app.startRec());
+  $("btnRecSave").onclick = () => app.saveRec();
+  app.recUI();
+  $("btnClear").onclick = () => { app.resetData(); app.sim.parser = app.parser; if (app.sim.running) app.stopSim(); app.log(_T("데이터를 지웠습니다."), "info"); };
+  $("btnAddPanel").onclick = () => app.addPanel("roll", "stack");
+  $("btnLogClear").onclick = () => { app.logLines = []; app.logDirty = true; };
+  $("fsManual").onchange = (e) => {
+    const v = +e.target.value;
+    if (v > 0 && v <= MAX_FS) { app.src.setFs(v, "manual"); app.log(_T("표본화율(fs)을 수동으로 ") + v + _T(" Hz로 지정했습니다."), "ok"); }
+    else { e.target.value = app.src.fs; app.log(_T("표본화율(fs)은 1 ~ ") + MAX_FS + _T(" Hz 범위만 지정할 수 있습니다."), "warn"); }
+  };
+  $("btnSelfTest").onclick = () => {
+    const r = runSelfTest();
+    app.openLog();
+    app.log(_T("자체 시험: ") + r.pass + " / " + r.total + _T(" 통과"), r.pass === r.total ? "ok" : "err");
+    r.results.forEach((x) => app.log((x.pass ? "PASS " : "FAIL ") + x.name + (x.detail ? " - " + x.detail : ""), x.pass ? "ok" : "err"));
+  };
+  window.__runSelfTest = runSelfTest;     // 자동 시험(헤드리스 브라우저)에서 호출
+  window.__app = app;
+
+  // 기본 패널 2개: 스크롤(채널별 개별 창)과 스윕(한 창에 겹침)
+  app.addPanel("roll", "stack");
+  app.addPanel("sweep", "overlay");
+
+  if (!("serial" in navigator)) {
+    app.log(_T("이 브라우저에는 Web Serial이 없습니다. 시뮬레이터는 사용할 수 있습니다. 시리얼 연결은 Chrome 또는 Edge 데스크톱이 필요합니다."), "warn");
+  }
+  app.log(_T("M2 뷰어 준비 완료. [시뮬레이터 시작]을 눌러 보십시오."), "ok");
+  $("btnLang").onclick = () => setLang(LANG === "en" ? "ko" : "en", true);
+  const applyLang0 = () => setLang(LANG, false);   // About 창 등 스크립트 뒤의 HTML까지 읽은 뒤에 적용한다
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", applyLang0); else applyLang0();
+  setInterval(() => app.updateStatus(), 500);
+  setInterval(() => app.updateReview(), 250);
+  $("rvSlider").oninput = (e) => app.setReview(+e.target.value);
+  $("rvPage1").onclick = () => { const r = app.reviewRange(); if (r) app.moveReview(-r.page); };
+  $("rvPage2").onclick = () => { const r = app.reviewRange(); if (r) app.moveReview(r.page); };
+  $("rvSec1").onclick = () => app.moveReview(-app.src.fs);
+  $("rvSec2").onclick = () => app.moveReview(app.src.fs);
+  $("rvLive").onclick = () => app.setPaused(false);
+  requestAnimationFrame((t) => app.loop(t));
+})();
+</script>
+
+<div id="aboutOv" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" hidden>
+  <div class="aboutCard">
+    <div class="atitle" id="aboutTitle">STM32 시리얼 데이터 뷰어</div>
+    <div class="l-ko">
+    <div class="aver">Serial Data Viewer · M2 v12 · 시뮬레이터 + 텍스트/바이너리 파서 + 스트림 패널</div>
+
+    <h3>개발 언어와 기술 (Languages &amp; Technologies)</h3>
+    <table>
+      <tr><td>화면 구조 (Structure)</td><td>HTML5</td></tr>
+      <tr><td>화면 모양 (Style)</td><td>CSS3</td></tr>
+      <tr><td>동작 로직 (Logic)</td><td>JavaScript (ECMAScript 2020 이상, 순수 JavaScript)</td></tr>
+      <tr><td>시리얼 통신 (Serial)</td><td>웹 시리얼 API (Web Serial API)</td></tr>
+      <tr><td>그래프 그리기 (Plotting)</td><td>캔버스 2D API (Canvas 2D API) - 직접 그림</td></tr>
+      <tr><td>데이터 처리 (Data)</td><td>형식 배열 (Typed Array), 링 버퍼 (Ring buffer), 텍스트 파서 (Text parser)</td></tr>
+      <tr><td>저장 (Export)</td><td>기록 데이터는 CSV 파일, 그래프 화면은 PNG 이미지 (브라우저 내장 기능 사용)</td></tr>
+      <tr><td>제한 사항 (Limits)</td><td>표본화율(fs) 최대 1 kHz. 기록은 8채널 · 1 kHz 기준 최대 1시간(채널 수 × fs가 작으면 더 오래)까지 가능합니다.</td></tr>
+      <tr><td>지난 구간 보기 (Review)</td><td>정지하거나 입력이 끝난 뒤, 화면 버퍼(최근 약 125 s) 안에서 슬라이더로 과거 구간을 볼 수 있습니다.</td></tr>
+      <tr><td>외부 라이브러리</td><td>사용하지 않음 (단일 HTML 파일, 오프라인 동작)</td></tr>
+      <tr><td>펌웨어 연동 (예정)</td><td>C 언어 (STM32 HAL) - 개발 단계 M5에서 제공</td></tr>
+    </table>
+
+    <h3>시뮬레이터 신호 발생식 (Simulator Signal Equations)</h3>
+    <div class="fnote">표본 번호 <i>n</i>, 표본화율 <i>f<sub>s</sub></i>에서 시각은 <i>t</i> = <i>n</i>/<i>f<sub>s</sub></i>입니다. 값은 반올림한 정수(counts)이며, 한 줄에 쉼표로 구분하여 텍스트로 송신합니다. <i>η</i>는 화면의 "잡음" 입력값(잡음 세기 배율, 무차원)이고, <i>g</i>는 평균 0, 표준편차 1인 가우시안 난수(Gaussian random number)입니다.</div>
+
+    <div><b>① 정현파 + 잡음 (Sine + Noise)</b> · 입력 <i>f</i> (Hz)</div>
+    <div class="fml">SINE&nbsp; = 2048 + 1500·sin(2π<i>f</i>·<i>t</i>)<br>
+NOISY = 2048 + 1500·sin(2π<i>f</i>·<i>t</i>) + <i>η</i>·200·<i>g</i><br>
+MIX&nbsp;&nbsp; = 2048 + 1000·sin(2π<i>f</i>·<i>t</i>) + 500·sin(2π·50·<i>t</i>)</div>
+    <div class="fnote">MIX의 50 Hz 성분은 전원 간섭(power-line interference)을 흉내 낸 것이며 <i>η</i>와 무관합니다. 기본값 <i>η</i> = 0.3이면 NOISY의 잡음 표준편차는 60 counts입니다.</div>
+
+    <div><b>② ECG · PPG · 가속도 (ECG · PPG · Accelerometer)</b> · 심박수 72 bpm</div>
+    <div class="fml">ECG = 2048 + 900·<i>e</i>(<i>t</i>) + 40·sin(2π·0.25·<i>t</i>) + <i>η</i>·(10·<i>g</i> + 25·sin(2π·50·<i>t</i>))<br>
+PPG = 1800 + 500·<i>p</i>(<i>t</i>) + 60·sin(2π·0.25·<i>t</i>) + <i>η</i>·8·<i>g</i><br>
+AX&nbsp; = 38.4·sin(2π·1.7·<i>t</i>)·(0.5 + 0.5·sin(2π·0.1·<i>t</i>)) + <i>η</i>·6·<i>g</i></div>
+    <div class="fml">G(<i>t</i>; μ, σ) = exp[ −½·((<i>t</i> − μ)/σ)² ]<br>
+<i>e</i>(<i>t</i>) = Σ<sub>k</sub> [ 0.12·G(<i>t</i>; <i>t<sub>k</sub></i>−0.20, 0.025) − 0.12·G(<i>t</i>; <i>t<sub>k</sub></i>−0.045, 0.010) + 1.00·G(<i>t</i>; <i>t<sub>k</sub></i>, 0.011) − 0.25·G(<i>t</i>; <i>t<sub>k</sub></i>+0.045, 0.012) + 0.30·G(<i>t</i>; <i>t<sub>k</sub></i>+0.30, 0.045) ]<br>
+<i>p</i>(<i>t</i>) = Σ<sub>k</sub> [ G(<i>t</i>; <i>t<sub>k</sub></i>+0.20, 0.07) + 0.35·G(<i>t</i>; <i>t<sub>k</sub></i>+0.45, 0.09) ]</div>
+    <div class="fnote"><i>t<sub>k</sub></i>는 <i>k</i>번째 심박의 R파 시각입니다. 심박 간격은 <i>RR<sub>k</sub></i> = (60/72)·[1 + 0.05·sin(2π·0.25·<i>t</i>) + 0.01·(<i>u</i> − 0.5)]이며, <i>u</i>는 0~1 균등 난수입니다. 즉 0.25 Hz의 호흡성 심박 변동(respiratory sinus arrhythmia)과 약간의 무작위 변동이 들어 있습니다. ECG는 P-QRS-T 파를 가우시안 5개의 합으로, PPG는 수축기 봉우리와 이중맥파 봉우리(dicrotic wave) 2개의 합으로 근사한 모형입니다. 0.25 Hz 성분은 기선 변동(baseline wander)이고, 가속도는 256 LSB/g를 가정하여 최대 약 0.15 g(= 38.4 counts)의 1.7 Hz 움직임을 0.1 Hz로 천천히 변조한 신호입니다.</div>
+
+    <h3>크레딧 (Credit)</h3>
+    <div class="acredit">개발: JeongWhan Lee · KKU-BME · 2026-11</div>
+    <div>의공종합설계및실습 교육용 시리얼 데이터 가시화 도구입니다.</div>
+
+    <h3>사용 환경 (Requirements)</h3>
+    <div>Chrome 또는 Edge(Chromium 계열) 데스크톱 최신 버전에서 시리얼 연결이 가능합니다. 외부 서버로 데이터를 전송하지 않으며, 모든 처리는 이 컴퓨터 안에서만 이루어집니다.</div>
+
+    </div>
+    <div class="l-en">
+    <div class="aver">Serial Data Viewer · M2 v12 · Simulator + text/binary parser + strip panels</div>
+
+    <h3>Languages &amp; Technologies</h3>
+    <table>
+      <tr><td>Structure</td><td>HTML5</td></tr>
+      <tr><td>Style</td><td>CSS3</td></tr>
+      <tr><td>Logic</td><td>JavaScript (ECMAScript 2020 or later, plain JavaScript)</td></tr>
+      <tr><td>Serial</td><td>Web Serial API</td></tr>
+      <tr><td>Plotting</td><td>Canvas 2D API (drawn directly)</td></tr>
+      <tr><td>Data</td><td>Typed arrays, ring buffer, text/binary parser</td></tr>
+      <tr><td>Export</td><td>Recorded data as a CSV file, graphs as a PNG image (browser built-in features)</td></tr>
+      <tr><td>Limits</td><td>Sampling rate (fs) up to 1 kHz. Recording is possible for up to 1 hour at 8 channels · 1 kHz (longer if channels × fs is smaller).</td></tr>
+      <tr><td>Review</td><td>After pausing or after the input ends, past data inside the display buffer (about the latest 125 s) can be inspected with the slider.</td></tr>
+      <tr><td>External libraries</td><td>None (single HTML file, works offline)</td></tr>
+      <tr><td>Firmware link</td><td>C language (STM32 HAL), library <code>viewer_proto</code></td></tr>
+    </table>
+
+    <h3>Simulator Signal Equations</h3>
+    <div class="fnote">For sample number <i>n</i> and sampling rate <i>f<sub>s</sub></i>, the time is <i>t</i> = <i>n</i>/<i>f<sub>s</sub></i>. Values are rounded integers (counts) sent as comma-separated text lines. <i>η</i> is the "Noise" input on screen (noise scale factor, dimensionless) and <i>g</i> is a Gaussian random number with mean 0 and standard deviation 1.</div>
+
+    <div><b>① Sine + Noise</b> · input <i>f</i> (Hz)</div>
+    <div class="fml">SINE&nbsp; = 2048 + 1500·sin(2π<i>f</i>·<i>t</i>)<br>
+NOISY = 2048 + 1500·sin(2π<i>f</i>·<i>t</i>) + <i>η</i>·200·<i>g</i><br>
+MIX&nbsp;&nbsp; = 2048 + 1000·sin(2π<i>f</i>·<i>t</i>) + 500·sin(2π·50·<i>t</i>)</div>
+    <div class="fnote">The 50 Hz component of MIX imitates power-line interference and does not depend on <i>η</i>. With the default <i>η</i> = 0.3, the noise standard deviation of NOISY is 60 counts.</div>
+
+    <div><b>② ECG · PPG · Accelerometer</b> · heart rate 72 bpm</div>
+    <div class="fml">ECG = 2048 + 900·<i>e</i>(<i>t</i>) + 40·sin(2π·0.25·<i>t</i>) + <i>η</i>·(10·<i>g</i> + 25·sin(2π·50·<i>t</i>))<br>
+PPG = 1800 + 500·<i>p</i>(<i>t</i>) + 60·sin(2π·0.25·<i>t</i>) + <i>η</i>·8·<i>g</i><br>
+AX&nbsp; = 38.4·sin(2π·1.7·<i>t</i>)·(0.5 + 0.5·sin(2π·0.1·<i>t</i>)) + <i>η</i>·6·<i>g</i></div>
+    <div class="fml">G(<i>t</i>; μ, σ) = exp[ −½·((<i>t</i> − μ)/σ)² ]<br>
+<i>e</i>(<i>t</i>) = Σ<sub>k</sub> [ 0.12·G(<i>t</i>; <i>t<sub>k</sub></i>−0.20, 0.025) − 0.12·G(<i>t</i>; <i>t<sub>k</sub></i>−0.045, 0.010) + 1.00·G(<i>t</i>; <i>t<sub>k</sub></i>, 0.011) − 0.25·G(<i>t</i>; <i>t<sub>k</sub></i>+0.045, 0.012) + 0.30·G(<i>t</i>; <i>t<sub>k</sub></i>+0.30, 0.045) ]<br>
+<i>p</i>(<i>t</i>) = Σ<sub>k</sub> [ G(<i>t</i>; <i>t<sub>k</sub></i>+0.20, 0.07) + 0.35·G(<i>t</i>; <i>t<sub>k</sub></i>+0.45, 0.09) ]</div>
+    <div class="fnote"><i>t<sub>k</sub></i> is the R-wave time of the <i>k</i>-th beat. The beat interval is <i>RR<sub>k</sub></i> = (60/72)·[1 + 0.05·sin(2π·0.25·<i>t</i>) + 0.01·(<i>u</i> − 0.5)], where <i>u</i> is a uniform random number in 0 to 1. That is, it contains a 0.25 Hz respiratory sinus arrhythmia and a small random variation. The ECG approximates the P-QRS-T waves by a sum of five Gaussians, and the PPG approximates the systolic peak and the dicrotic wave by a sum of two. The 0.25 Hz term is baseline wander. The acceleration assumes 256 LSB/g: a 1.7 Hz movement of up to about 0.15 g (= 38.4 counts), slowly modulated at 0.1 Hz.</div>
+
+    <h3>Credit</h3>
+    <div class="acredit">Developed by JeongWhan Lee · KKU-BME · 2026-11</div>
+    <div>A serial data visualization tool for the Biomedical Engineering Capstone Design and Practice course.</div>
+
+    <h3>Requirements</h3>
+    <div>Serial connection works on the latest desktop Chrome or Edge (Chromium-based). No data is sent to any external server; all processing happens on this computer.</div>
+    </div>
+
+    <div class="abtns"><button id="aboutClose">닫기 (Esc)</button></div>
+  </div>
+</div>
+
+<script>
+// About 안내 창: 버튼, 닫기 버튼, 바깥 영역 클릭, Esc 키로 열고 닫는다.
+(function () {
+  const ov = document.getElementById("aboutOv");
+  const open = () => { ov.hidden = false; document.getElementById("aboutClose").focus(); };
+  const close = () => { ov.hidden = true; };
+  document.getElementById("btnAbout").addEventListener("click", open);
+  document.getElementById("aboutClose").addEventListener("click", close);
+  ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !ov.hidden) close(); });
+})();
+</script>
+</body>
+</html>

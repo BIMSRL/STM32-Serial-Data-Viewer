@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<!--
+  @file    serial_connection_test_v06.html
+  @brief   웹 시리얼(Web Serial) 연결 테스트 페이지
+  @author  JeongWhan Lee (KKU-BME)
+  @version v06  (2026-12)
+-->
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>웹 시리얼(Web Serial) 연결 테스트 v06</title>
+<style>
+  /* 흰 배경, 절제된 색상 */
+  body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; margin: 0; padding: 16px 24px; background: #fff; color: #222; font-size: 14px; }
+  h1 { font-size: 22px; letter-spacing: -0.3px; margin: 0 0 6px; }
+  .sub { color: #666; margin-bottom: 14px; }
+  fieldset { border: 1px solid #ccc; border-radius: 4px; margin: 0 0 12px; padding: 10px 12px; }
+  legend { font-weight: bold; padding: 0 6px; }
+  table.env { border-collapse: collapse; }
+  table.env td { padding: 3px 10px 3px 0; vertical-align: top; }
+  .ok   { color: #1a7f37; font-weight: bold; }
+  .bad  { color: #b3261e; font-weight: bold; }
+  .warn { color: #9a6700; font-weight: bold; }
+  button, select, input { font: inherit; padding: 4px 10px; }
+  button { cursor: pointer; border: 1px solid #888; background: #f4f4f4; border-radius: 3px; }
+  button:hover:not(:disabled) { background: #eaeef5; }
+  button:disabled { color: #aaa; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 6px; }
+  #state { font-weight: bold; }
+  /* 수신창: 오른쪽 아래 모서리를 끌어서 높이를 바꿀 수 있다 */
+  pre#rx { height: 240px; min-height: 80px; resize: vertical; overflow: auto; background: #fafafa; border: 1px solid #ccc; padding: 8px; margin: 6px 0 0; font-family: Consolas, Menlo, monospace; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+  pre#ev { height: 110px; min-height: 60px; resize: vertical; overflow: auto; background: #fafafa; border: 1px solid #ccc; padding: 8px; margin: 6px 0 0; font-family: Consolas, Menlo, monospace; font-size: 12px; }
+
+
+  /* 숫자 자리수가 바뀌어도 오른쪽 문구가 움직이지 않도록 칸 폭을 고정한다 */
+  #cntBytes, #cntRate, #cntLines, #cntBuf { display: inline-block; vertical-align: bottom; text-align: right; font-variant-numeric: tabular-nums; }
+  #cntBytes { min-width: 11ch; }   /* 최대 10자리 */
+  #cntRate  { min-width: 7ch; }
+  #cntLines { min-width: 9ch; }
+  #cntBuf   { min-width: 10ch; }    /* 예: 32.00 MB */
+  #state { display: inline-block; min-width: 4.5em; }
+  /* About 안내 창(splash) */
+  #btnAbout { font-weight: bold; }
+  #aboutOv { position: fixed; inset: 0; z-index: 100; background: rgba(30, 34, 40, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #aboutOv[hidden] { display: none; }
+  .aboutCard { background: #fff; width: min(620px, 100%); max-height: 92vh; overflow: auto; border-radius: 8px; border: 1px solid #c8ccd2; box-shadow: 0 8px 30px rgba(0,0,0,0.25); padding: 22px 28px 18px; color: #222; font-size: 13.5px; line-height: 1.55; }
+  .aboutCard .atitle { font-size: 24px; font-weight: bold; letter-spacing: -0.4px; }
+  .aboutCard .aver { color: #666; margin: 2px 0 14px; font-size: 13px; }
+  .aboutCard h3 { font-size: 14px; margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #dde0e5; color: #1f4e9c; }
+  .aboutCard table { border-collapse: collapse; width: 100%; }
+  .aboutCard td { padding: 3px 10px 3px 0; vertical-align: top; }
+  .aboutCard td:first-child { width: 38%; color: #555; }
+  .aboutCard .acredit { font-weight: bold; }
+  .aboutCard .abtns { text-align: right; margin-top: 16px; }
+  footer#credit { border-top: 1px solid #d5d8dd; margin-top: 8px; padding-top: 8px; font-size: 11.5px; color: #666; text-align: center; }
+  .note { color: #555; font-size: 12.5px; margin-top: 6px; }
+  input#txText { min-width: 320px; }
+</style>
+</head>
+<body>
+<button id="btnAbout" style="position:absolute;right:24px;top:16px">About</button>
+<button id="btnLang" style="position:absolute;right:84px;top:16px" title="Switch to English (영어로 전환)">English</button>
+<h1>웹 시리얼(Web Serial) 연결 테스트 <span style="font-weight:normal;font-size:13px;color:#666;margin-left:8px">v06</span></h1>
+<div class="sub">STM32 ST-Link 가상 COM 포트가 브라우저에서 열리고 데이터가 수신되는지만 확인하는 최소 페이지입니다. 그래프 기능은 없습니다.</div>
+
+<fieldset>
+  <legend>1. 환경 점검 (Environment check)</legend>
+  <table class="env" id="env"></table>
+  <div class="note">Web Serial은 Chrome 또는 Edge(Chromium 계열) 데스크톱에서만 지원됩니다. 보안 컨텍스트(HTTPS 또는 localhost, 일부 브라우저에서는 file://)가 필요합니다.</div>
+</fieldset>
+
+<fieldset>
+  <legend>2. 연결 (Connect)</legend>
+  <div class="row">
+    <label>전송 속도(baud)
+      <select id="baud">
+        <option>9600</option><option>19200</option><option>38400</option><option>57600</option>
+        <option selected>115200</option><option>230400</option><option>460800</option><option>921600</option>
+      </select>
+    </label>
+    <label>데이터 비트
+      <select id="databits"><option>8</option><option>7</option></select>
+    </label>
+    <label>패리티
+      <select id="parity"><option value="none">none</option><option value="even">even</option><option value="odd">odd</option></select>
+    </label>
+    <label>정지 비트
+      <select id="stopbits"><option>1</option><option>2</option></select>
+    </label>
+  </div>
+  <div class="row">
+    <button id="btnConnect">포트 선택 및 연결</button>
+    <button id="btnDisconnect" disabled>연결 해제</button>
+    <span>상태: <span id="state" class="warn">미연결</span></span>
+  </div>
+  <div class="row" id="infoRow" style="color:#444"></div>
+  <div class="note">포트 선택 창이 뜨면 "STMicroelectronics STLink Virtual COM Port"(또는 장치 이름의 COM 번호)를 선택하십시오. 이 창은 보안상 사용자가 직접 선택해야 합니다.</div>
+</fieldset>
+
+<fieldset>
+  <legend>3. 수신 데이터 (Received data)</legend>
+  <div class="row">
+    <label><input type="radio" name="view" value="text" checked> 텍스트(ASCII)</label>
+    <label><input type="radio" name="view" value="hex"> HEX</label>
+    <label>높이
+      <select id="selHeight">
+        <option value="120">작게</option><option value="240" selected>보통</option>
+        <option value="420">크게</option><option value="700">매우 크게</option>
+      </select>
+    </label>
+    <label>글자 크기
+      <select id="selFont">
+        <option value="11">작게</option><option value="13" selected>보통</option>
+        <option value="16">크게</option><option value="20">매우 크게</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="chkScroll" checked> 자동 스크롤</label>
+  </div>
+  <div class="row">
+    <span>수신 바이트: <b id="cntBytes">0</b></span>
+    <span>속도: <b id="cntRate">0</b> B/s</span>
+    <span>줄 수: <b id="cntLines">0</b></span>
+    <span>저장 버퍼: <b id="cntBuf">0 KB</b></span>
+  </div>
+  <div class="row">
+    <button id="btnSaveText">TXT로 저장 (텍스트)</button>
+    <button id="btnSaveHex">TXT로 저장 (HEX)</button>
+    <button id="btnClear">수신 내용 지우기</button>
+  </div>
+  <pre id="rx"></pre>
+  <div class="note">수신창 오른쪽 아래 모서리를 끌어서 높이를 바꿀 수도 있습니다. 화면에는 최근 6만 자만 표시하지만, 저장은 연결 이후 받은 전체 내용(최대 32 MB)을 대상으로 합니다. "수신 내용 지우기"를 누르면 저장 버퍼도 함께 비워지므로, 필요한 내용은 먼저 저장하십시오.</div>
+</fieldset>
+
+<fieldset>
+  <legend>4. 송신 시험 (선택 사항, Transmit)</legend>
+  <div class="row">
+    <input id="txText" value="hello" placeholder="보낼 문자열 입력 후 Enter">
+    <label><input type="checkbox" id="txNL" checked> 끝에 \n 추가</label>
+    <button id="btnSend" disabled>보내기</button>
+  </div>
+  <div class="note">입력창에서 Enter 키를 눌러도 바로 송신됩니다 (연결된 상태에서만 동작합니다). 보드 펌웨어가 UART 수신을 처리하지 않아도 수신 시험에는 영향이 없습니다.</div>
+</fieldset>
+
+<fieldset>
+  <legend>5. 이벤트 기록 (Event log)</legend>
+  <pre id="ev"></pre>
+</fieldset>
+
+<footer id="credit">
+  웹 시리얼 연결 테스트 (Web Serial Connection Test) v06 · 개발: JeongWhan Lee · KKU-BME · 2026-11
+</footer>
+
+<script>
+/**
+ * @file    serial_connection_test_v06.html
+ * @brief   웹 시리얼(Web Serial) 연결 테스트 페이지 (스크립트)
+ * @author  JeongWhan Lee (KKU-BME)
+ */
+"use strict";
+/* =====================================================================
+ * i18n: 한국어/영어 전환 (Korean / English toggle)
+ *  - 한글 원문을 키로 하는 사전(I18N_EN)을 쓴다. 한글 원문이 없으면 그대로 표시한다.
+ *  - _T(ko): 실행 중 만드는 문자열(로그, 버튼 글자 등)에 사용한다.
+ *  - i18nTree(root): HTML에 들어 있는 한글 글자와 title 속성을 사전으로 바꾼다. 원문은 보관하여 되돌린다.
+ *  - 언어 선택 순서: 주소의 ?lang=en|ko -> 저장된 선택(localStorage) -> 브라우저 언어
+ * ===================================================================== */
+const I18N_EN = {
+ "브라우저 (User agent)": "Browser (User agent)",
+ "주소 방식 (Protocol)": "Protocol",
+ " (로컬 파일)": " (local file)",
+ "보안 컨텍스트 (isSecureContext)": "Secure context (isSecureContext)",
+ "Web Serial 지원 (navigator.serial)": "Web Serial support (navigator.serial)",
+ "지원함": "Supported",
+ "지원하지 않음": "Not supported",
+ "조치": "Action",
+ "Chrome 또는 Edge 데스크톱 최신 버전으로 열어야 합니다 (Firefox, Safari는 불가).": "Open this page in the latest desktop Chrome or Edge (Firefox and Safari are not supported).",
+ "참고": "Note",
+ "file:// 로 연 페이지에서 포트 선택 창이 뜨는지가 파일럿 검증 항목입니다. 뜨지 않으면 localhost 서버 방식으로 전환하십시오.": "Whether the port selection dialog appears on a page opened via file:// is a pilot verification item. If it does not appear, switch to a localhost server.",
+ "수신 오류: ": "Receive error: ",
+ "이 브라우저는 Web Serial을 지원하지 않습니다.": "This browser does not support Web Serial.",
+ "포트 선택 취소 또는 실패: ": "Port selection cancelled or failed: ",
+ "포트 열기 실패: ": "Failed to open the port: ",
+ " (다른 프로그램이 포트를 사용 중인지 확인해 주십시오)": " (check whether another program is using the port)",
+ "포트 정보 - USB VID: ": "Port info - USB VID: ",
+ "연결됨: ": "Connected: ",
+ "연결됨": "Connected",
+ "닫기 오류: ": "Close error: ",
+ "미연결": "Not connected",
+ "연결 해제 (수신 내용은 그대로 남아 있으므로 저장할 수 있습니다)": "Disconnected (the received data is kept, so it can still be saved)",
+ "연결된 상태에서만 송신할 수 있습니다.": "Transmit is possible only while connected.",
+ "송신: ": "Sent: ",
+ "송신 오류: ": "Transmit error: ",
+ "저장할 수신 데이터가 없습니다.": "No received data to save.",
+ "시리얼수신_": "SerialRx_",
+ "텍스트 저장: ": "Text saved: ",
+ " - 32 MB 상한 때문에 앞부분 일부가 빠져 있습니다": " - the beginning is partly missing because of the 32 MB limit",
+ "시리얼수신_HEX_": "SerialRx_HEX_",
+ "HEX 저장: ": "HEX saved: ",
+ "수신 내용과 저장 버퍼를 지웠습니다.": "Cleared the received content and the save buffer.",
+ "장치가 물리적으로 분리되었습니다.": "The device was physically disconnected.",
+ "시리얼 장치가 연결되었습니다.": "A serial device was connected.",
+ "이전에 허용된 포트 수: ": "Previously permitted ports: ",
+ "페이지 로드 완료": "Page loaded",
+ "웹 시리얼(Web Serial) 연결 테스트": "Web Serial Connection Test",
+ "STM32 ST-Link 가상 COM 포트가 브라우저에서 열리고 데이터가 수신되는지만 확인하는 최소 페이지입니다. 그래프 기능은 없습니다.": "A minimal page that only checks whether the STM32 ST-Link virtual COM port opens in the browser and data is received. It has no graphing features.",
+ "1. 환경 점검 (Environment check)": "1. Environment check",
+ "Web Serial은 Chrome 또는 Edge(Chromium 계열) 데스크톱에서만 지원됩니다. 보안 컨텍스트(HTTPS 또는 localhost, 일부 브라우저에서는 file://)가 필요합니다.": "Web Serial is supported only on desktop Chrome or Edge (Chromium-based). A secure context is required (HTTPS or localhost; file:// in some browsers).",
+ "2. 연결 (Connect)": "2. Connect",
+ "전송 속도(baud)": "Baud rate",
+ "데이터 비트": "Data bits",
+ "패리티": "Parity",
+ "정지 비트": "Stop bits",
+ "포트 선택 및 연결": "Select port and connect",
+ "연결 해제": "Disconnect",
+ "상태:": "Status:",
+ "포트 선택 창이 뜨면 \"STMicroelectronics STLink Virtual COM Port\"(또는 장치 이름의 COM 번호)를 선택하십시오. 이 창은 보안상 사용자가 직접 선택해야 합니다.": "When the port selection dialog appears, choose \"STMicroelectronics STLink Virtual COM Port\" (or the COM number of the device). For security reasons the user must select it directly.",
+ "3. 수신 데이터 (Received data)": "3. Received data",
+ "텍스트(ASCII)": "Text (ASCII)",
+ "높이": "Height",
+ "작게": "Small",
+ "보통": "Normal",
+ "크게": "Large",
+ "매우 크게": "Very large",
+ "글자 크기": "Font size",
+ "자동 스크롤": "Auto scroll",
+ "수신 바이트:": "Received bytes:",
+ "속도:": "Rate:",
+ "줄 수:": "Lines:",
+ "저장 버퍼:": "Save buffer:",
+ "TXT로 저장 (텍스트)": "Save as TXT (text)",
+ "TXT로 저장 (HEX)": "Save as TXT (HEX)",
+ "수신 내용 지우기": "Clear received data",
+ "수신창 오른쪽 아래 모서리를 끌어서 높이를 바꿀 수도 있습니다. 화면에는 최근 6만 자만 표시하지만, 저장은 연결 이후 받은 전체 내용(최대 32 MB)을 대상으로 합니다. \"수신 내용 지우기\"를 누르면 저장 버퍼도 함께 비워지므로, 필요한 내용은 먼저 저장하십시오.": "You can also change the height by dragging the bottom-right corner of the receive box. The screen shows only the latest 60,000 characters, but saving covers everything received since connecting (up to 32 MB). \"Clear received data\" also empties the save buffer, so save what you need first.",
+ "4. 송신 시험 (선택 사항, Transmit)": "4. Transmit test (optional)",
+ "보낼 문자열 입력 후 Enter": "Type a string and press Enter",
+ "끝에 \\n 추가": "Append \\n at the end",
+ "보내기": "Send",
+ "입력창에서 Enter 키를 눌러도 바로 송신됩니다 (연결된 상태에서만 동작합니다). 보드 펌웨어가 UART 수신을 처리하지 않아도 수신 시험에는 영향이 없습니다.": "Pressing Enter in the input box also sends immediately (only while connected). The reception test is unaffected even if the board firmware does not handle UART reception.",
+ "5. 이벤트 기록 (Event log)": "5. Event log",
+ "웹 시리얼 연결 테스트 (Web Serial Connection Test) v06 · 개발: JeongWhan Lee · KKU-BME · 2026-11": "Web Serial Connection Test v06 · Developed by JeongWhan Lee · KKU-BME · 2026-11",
+ "웹 시리얼 연결 테스트": "Web Serial Connection Test",
+ "개발 언어와 기술 (Languages & Technologies)": "Languages & Technologies",
+ "화면 구조 (Structure)": "Structure",
+ "화면 모양 (Style)": "Style",
+ "동작 로직 (Logic)": "Logic",
+ "JavaScript (ECMAScript 2020 이상, 순수 JavaScript)": "JavaScript (ECMAScript 2020 or later, plain JavaScript)",
+ "시리얼 통신 (Serial)": "Serial",
+ "웹 시리얼 API (Web Serial API)": "Web Serial API",
+ "데이터 처리 (Data)": "Data",
+ "형식 배열 (Typed Array), 텍스트 디코더 (TextDecoder)": "Typed arrays, TextDecoder",
+ "파일 저장 (Save)": "Save",
+ "블롭 (Blob)과 다운로드 링크로 TXT 저장": "TXT saved through a Blob and a download link",
+ "외부 라이브러리": "External libraries",
+ "사용하지 않음 (단일 HTML 파일, 오프라인 동작)": "None (single HTML file, works offline)",
+ "크레딧 (Credit)": "Credit",
+ "개발: JeongWhan Lee · KKU-BME · 2026-11": "Developed by JeongWhan Lee · KKU-BME · 2026-11",
+ "STM32 시리얼 데이터 뷰어 개발 과정에서 연결 상태를 확인하기 위한 최소 테스트 페이지입니다.": "A minimal test page for checking the connection while developing the STM32 Serial Data Viewer.",
+ "사용 환경 (Requirements)": "Requirements",
+ "Chrome 또는 Edge(Chromium 계열) 데스크톱 최신 버전에서 시리얼 연결이 가능합니다. 외부 서버로 데이터를 전송하지 않으며, 모든 처리는 이 컴퓨터 안에서만 이루어집니다.": "Serial connection works on the latest desktop Chrome or Edge (Chromium-based). No data is sent to any external server; all processing happens on this computer.",
+ "닫기 (Esc)": "Close (Esc)"
+};
+function detectLang() {
+  try { const q = new URLSearchParams(location.search).get("lang"); if (q === "en" || q === "ko") return q; } catch (e) { /* 무시 */ }
+  try { const v = localStorage.getItem("sdv.lang"); if (v === "en" || v === "ko") return v; } catch (e) { /* 무시 */ }
+  return ((navigator.language || "") + "").toLowerCase().startsWith("ko") ? "ko" : "en";
+}
+let LANG = detectLang();
+document.documentElement.dataset.lang = LANG;
+const _T = (ko) => (LANG === "en" && I18N_EN[ko] !== undefined) ? I18N_EN[ko] : ko;
+const HANGUL = /[\uAC00-\uD7A3]/;
+const I18N_TXT = new WeakMap(), I18N_ATTR = new WeakMap();
+function i18nTree(root) {
+  const skip = (el) => !!(el && el.closest && el.closest("#log, #ev, #rx, script, style, .l-ko, .l-en"));
+  const norm = (t) => t.replace(/\s+/g, " ").trim();
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (skip(n.parentElement)) continue;
+    let o = I18N_TXT.get(n);
+    if (o === undefined) { if (!HANGUL.test(n.data)) continue; o = n.data; I18N_TXT.set(n, o); }
+    const en = LANG === "en" ? I18N_EN[norm(o)] : undefined;
+    n.data = en === undefined ? o : o.slice(0, o.length - o.trimStart().length) + en + o.slice(o.trimEnd().length);
+  }
+  const els = Array.from(root.querySelectorAll ? root.querySelectorAll("[title],[placeholder],[aria-label]") : []);
+  if (root.getAttribute) els.unshift(root);
+  els.forEach((el) => {
+    if (skip(el)) return;
+    ["title", "placeholder", "aria-label"].forEach((a) => {
+      const rec = I18N_ATTR.get(el) || {};
+      if (rec[a] === undefined) {
+        const v = el.getAttribute(a);
+        if (!v || !HANGUL.test(v)) return;
+        rec[a] = v; I18N_ATTR.set(el, rec);
+      }
+      const en = LANG === "en" ? I18N_EN[norm(rec[a])] : undefined;
+      el.setAttribute(a, en === undefined ? rec[a] : en);
+    });
+  });
+}
+function setLang(l, persist) {
+  LANG = l;
+  document.documentElement.dataset.lang = l; document.documentElement.lang = l;
+  document.title = l === "en" ? "Web Serial Connection Test v06" : "웹 시리얼(Web Serial) 연결 테스트 v06";
+  i18nTree(document.body);
+  const b = document.getElementById("btnLang");
+  if (b) { b.textContent = l === "en" ? "한국어" : "English"; b.title = l === "en" ? "Switch to Korean" : "Switch to English (영어로 전환)"; }
+  if (persist) { try { localStorage.setItem("sdv.lang", l); } catch (e) { /* 무시 */ } }
+  if (typeof refreshDynamicTexts === "function") refreshDynamicTexts();
+}
+
+// ---------- 보조 함수 ----------
+const $ = (id) => document.getElementById(id);
+const nowStr = () => new Date().toLocaleTimeString(LANG === "en" ? "en-GB" : "ko-KR", { hour12: false });
+function logEv(msg) {
+  const el = $("ev");
+  el.textContent += "[" + nowStr() + "] " + msg + "\n";
+  el.scrollTop = el.scrollHeight;
+}
+function hex2(b) { return b.toString(16).toUpperCase().padStart(2, "0"); }
+function stamp() {                       // 파일 이름용 시각: YYYYMMDD_HHMMSS
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "_" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+
+// ---------- 1. 환경 점검 ----------
+function envCheck() {
+  const rows = [];
+  const add = (k, v, cls) => rows.push("<tr><td>" + k + "</td><td class='" + (cls || "") + "'>" + v + "</td></tr>");
+  const hasSerial = "serial" in navigator;
+  add(_T("브라우저 (User agent)"), navigator.userAgent.replace(/</g, "&lt;"));
+  add(_T("주소 방식 (Protocol)"), location.protocol + (location.protocol === "file:" ? _T(" (로컬 파일)") : ""));
+  add(_T("보안 컨텍스트 (isSecureContext)"), String(window.isSecureContext), window.isSecureContext ? "ok" : "bad");
+  add(_T("Web Serial 지원 (navigator.serial)"), hasSerial ? _T("지원함") : _T("지원하지 않음"), hasSerial ? "ok" : "bad");
+  if (!hasSerial) add(_T("조치"), _T("Chrome 또는 Edge 데스크톱 최신 버전으로 열어야 합니다 (Firefox, Safari는 불가)."), "warn");
+  if (location.protocol === "file:") add(_T("참고"), _T("file:// 로 연 페이지에서 포트 선택 창이 뜨는지가 파일럿 검증 항목입니다. 뜨지 않으면 localhost 서버 방식으로 전환하십시오."), "warn");
+  $("env").innerHTML = rows.join("");
+}
+envCheck();
+
+// ---------- 2. 연결 관리 ----------
+let port = null, reader = null, keepReading = false;
+let totalBytes = 0, lastBytes = 0, totalLines = 0;
+const MAX_CHARS = 60000;                 // 화면 문자 수 상한 (표시 부담 제한)
+const RAW_CAP = 32 * 1024 * 1024;        // 저장 버퍼 상한: 32 MB (오래된 앞부분부터 버림)
+let textBuf = "", hexBuf = "", dirty = true;   // dirty: 화면 갱신 필요 여부
+let rawChunks = [], rawSize = 0, rawTruncated = false;   // 저장용 원시 바이트
+const decoder = new TextDecoder("utf-8");     // 화면 표시용 (조각 경계의 멀티바이트 문자는 stream 옵션으로 보존)
+
+let infoData = null;
+function renderInfo() {
+  if (infoData) $("infoRow").textContent = _T("포트 정보 - USB VID: ") + infoData.vid + ", PID: " + infoData.pid + (infoData.st ? " (STMicroelectronics)" : "");
+}
+// 언어를 바꾼 뒤, 코드가 직접 쓰는 글자를 다시 쓴다.
+function refreshDynamicTexts() {
+  setState(port ? _T("연결됨") : _T("미연결"), port ? "ok" : "warn");
+  envCheck(); renderInfo();
+}
+function setState(txt, cls) { const s = $("state"); s.textContent = txt; s.className = cls; }
+
+function refreshView() {
+  const mode = document.querySelector("input[name=view]:checked").value;
+  const rx = $("rx");
+  rx.textContent = mode === "text" ? textBuf : hexBuf;
+  if ($("chkScroll").checked) rx.scrollTop = rx.scrollHeight;
+}
+
+function onData(u8) {
+  totalBytes += u8.length; dirty = true;
+  // 저장용 원시 바이트 보관 (복사본을 저장하고, 상한을 넘으면 앞부분을 버린다)
+  rawChunks.push(u8.slice()); rawSize += u8.length;
+  while (rawSize > RAW_CAP && rawChunks.length > 1) { rawSize -= rawChunks.shift().length; rawTruncated = true; }
+  // 화면 표시용
+  const t = decoder.decode(u8, { stream: true });
+  for (let i = 0; i < t.length; i++) if (t.charCodeAt(i) === 10) totalLines++;
+  textBuf += t;
+  let h = "";
+  for (let i = 0; i < u8.length; i++) h += hex2(u8[i]) + (u8[i] === 10 ? "\n" : " ");
+  hexBuf += h;
+  if (textBuf.length > MAX_CHARS) textBuf = textBuf.slice(-MAX_CHARS);
+  if (hexBuf.length > MAX_CHARS) hexBuf = hexBuf.slice(-MAX_CHARS);
+}
+
+async function readLoop() {
+  while (port && port.readable && keepReading) {
+    reader = port.readable.getReader();
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) onData(value);
+      }
+    } catch (e) {
+      logEv(_T("수신 오류: ") + e.name + " - " + e.message);   // 케이블 분리, 버퍼 오버런 등
+    } finally {
+      reader.releaseLock();
+      reader = null;
+    }
+  }
+}
+
+async function connect() {
+  if (!("serial" in navigator)) { logEv(_T("이 브라우저는 Web Serial을 지원하지 않습니다.")); return; }
+  try {
+    port = await navigator.serial.requestPort();           // 사용자 선택 창
+  } catch (e) {
+    logEv(_T("포트 선택 취소 또는 실패: ") + e.name + " - " + e.message);
+    return;
+  }
+  const opts = {
+    baudRate: parseInt($("baud").value, 10),
+    dataBits: parseInt($("databits").value, 10),
+    stopBits: parseInt($("stopbits").value, 10),
+    parity: $("parity").value,
+    bufferSize: 65536
+  };
+  try {
+    await port.open(opts);
+  } catch (e) {
+    logEv(_T("포트 열기 실패: ") + e.name + " - " + e.message + _T(" (다른 프로그램이 포트를 사용 중인지 확인해 주십시오)"));
+    port = null;
+    return;
+  }
+  const info = port.getInfo ? port.getInfo() : {};
+  const vid = info.usbVendorId != null ? "0x" + info.usbVendorId.toString(16).padStart(4, "0") : "-";
+  const pid = info.usbProductId != null ? "0x" + info.usbProductId.toString(16).padStart(4, "0") : "-";
+  infoData = { vid, pid, st: info.usbVendorId === 0x0483 }; renderInfo();
+  logEv(_T("연결됨: ") + JSON.stringify(opts));
+  setState(_T("연결됨"), "ok");
+  $("btnConnect").disabled = true; $("btnDisconnect").disabled = false; $("btnSend").disabled = false;
+  keepReading = true;
+  readLoop();
+  $("txText").focus();          // 연결 직후 바로 입력하고 Enter로 보낼 수 있도록 포커스 이동
+}
+
+async function disconnect() {
+  keepReading = false;
+  try { if (reader) await reader.cancel(); } catch (e) { /* 무시 */ }
+  try { if (port) await port.close(); } catch (e) { logEv(_T("닫기 오류: ") + e.message); }
+  port = null;
+  setState(_T("미연결"), "warn");
+  $("btnConnect").disabled = false; $("btnDisconnect").disabled = true; $("btnSend").disabled = true;
+  logEv(_T("연결 해제 (수신 내용은 그대로 남아 있으므로 저장할 수 있습니다)"));
+}
+
+async function sendText() {
+  if (!port || !port.writable) { logEv(_T("연결된 상태에서만 송신할 수 있습니다.")); return; }
+  const s = $("txText").value + ($("txNL").checked ? "\n" : "");
+  if (s.length === 0) return;
+  const w = port.writable.getWriter();
+  try { await w.write(new TextEncoder().encode(s)); logEv(_T("송신: ") + JSON.stringify(s)); }
+  catch (e) { logEv(_T("송신 오류: ") + e.message); }
+  finally { w.releaseLock(); }
+}
+
+// ---------- 3. 수신 내용 저장 (TXT) ----------
+function joinRaw() {
+  const all = new Uint8Array(rawSize);
+  let p = 0;
+  for (const c of rawChunks) { all.set(c, p); p += c.length; }
+  return all;
+}
+function download(name, text) {
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function saveText() {
+  if (rawSize === 0) { logEv(_T("저장할 수신 데이터가 없습니다.")); return; }
+  const text = new TextDecoder("utf-8").decode(joinRaw());
+  const name = _T("시리얼수신_") + stamp() + ".txt";
+  download(name, text);
+  logEv(_T("텍스트 저장: ") + name + " (" + rawSize + " bytes)" + (rawTruncated ? _T(" - 32 MB 상한 때문에 앞부분 일부가 빠져 있습니다") : ""));
+}
+function saveHex() {
+  if (rawSize === 0) { logEv(_T("저장할 수신 데이터가 없습니다.")); return; }
+  const u8 = joinRaw();
+  const lines = [];
+  for (let off = 0; off < u8.length; off += 16) {          // 16바이트씩: 주소, HEX, ASCII
+    let hx = "", as = "";
+    for (let k = 0; k < 16; k++) {
+      if (off + k < u8.length) {
+        const b = u8[off + k];
+        hx += hex2(b) + " ";
+        as += (b >= 0x20 && b < 0x7f) ? String.fromCharCode(b) : ".";
+      } else hx += "   ";
+    }
+    lines.push(off.toString(16).toUpperCase().padStart(8, "0") + "  " + hx + " " + as);
+  }
+  const name = _T("시리얼수신_HEX_") + stamp() + ".txt";
+  download(name, lines.join("\n") + "\n");
+  logEv(_T("HEX 저장: ") + name + " (" + rawSize + " bytes)" + (rawTruncated ? _T(" - 32 MB 상한 때문에 앞부분 일부가 빠져 있습니다") : ""));
+}
+function clearRx() {
+  textBuf = ""; hexBuf = ""; totalBytes = 0; lastBytes = 0; totalLines = 0;
+  rawChunks = []; rawSize = 0; rawTruncated = false; dirty = true;
+  logEv(_T("수신 내용과 저장 버퍼를 지웠습니다."));
+}
+
+// ---------- 이벤트 연결 ----------
+$("btnConnect").onclick = connect;
+$("btnDisconnect").onclick = disconnect;
+$("btnSend").onclick = sendText;
+$("btnSaveText").onclick = saveText;
+$("btnSaveHex").onclick = saveHex;
+$("btnClear").onclick = clearRx;
+// 송신 입력창에서 Enter 키로 바로 송신 (한글 입력 조합 중의 Enter는 제외)
+$("txText").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); sendText(); }
+});
+// 수신창 높이와 글자 크기
+$("selHeight").onchange = (e) => { $("rx").style.height = e.target.value + "px"; };
+$("selFont").onchange = (e) => { $("rx").style.fontSize = e.target.value + "px"; };
+document.querySelectorAll("input[name=view]").forEach((r) => (r.onchange = () => { dirty = true; }));
+
+if ("serial" in navigator) {
+  navigator.serial.addEventListener("disconnect", () => {
+    logEv(_T("장치가 물리적으로 분리되었습니다."));
+    if (port) disconnect();
+  });
+  navigator.serial.addEventListener("connect", () => logEv(_T("시리얼 장치가 연결되었습니다.")));
+  navigator.serial.getPorts().then((ps) => logEv(_T("이전에 허용된 포트 수: ") + ps.length)).catch(() => {});
+}
+
+// 화면 갱신(5 Hz)과 속도 계산
+setInterval(() => {
+  $("cntBytes").textContent = totalBytes;
+  $("cntRate").textContent = Math.round((totalBytes - lastBytes) / 0.2);
+  $("cntLines").textContent = totalLines;
+  $("cntBuf").textContent = rawSize < 1048576 ? (rawSize / 1024).toFixed(1) + " KB" : (rawSize / 1048576).toFixed(2) + " MB";
+  lastBytes = totalBytes;
+  if (dirty) { dirty = false; refreshView(); }   // 변화가 있을 때만 갱신하여 스크롤 조작을 방해하지 않음
+}, 200);
+
+$("btnLang").onclick = () => setLang(LANG === "en" ? "ko" : "en", true);
+const applyLang0 = () => setLang(LANG, false);   // About 창 등 스크립트 뒤의 HTML까지 읽은 뒤에 적용한다
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", applyLang0); else applyLang0();
+logEv(_T("페이지 로드 완료"));
+</script>
+
+<div id="aboutOv" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" hidden>
+  <div class="aboutCard">
+    <div class="atitle" id="aboutTitle">웹 시리얼 연결 테스트</div>
+    <div class="aver">Web Serial Connection Test · v06</div>
+
+    <h3>개발 언어와 기술 (Languages &amp; Technologies)</h3>
+    <table>
+      <tr><td>화면 구조 (Structure)</td><td>HTML5</td></tr>
+      <tr><td>화면 모양 (Style)</td><td>CSS3</td></tr>
+      <tr><td>동작 로직 (Logic)</td><td>JavaScript (ECMAScript 2020 이상, 순수 JavaScript)</td></tr>
+      <tr><td>시리얼 통신 (Serial)</td><td>웹 시리얼 API (Web Serial API)</td></tr>
+      <tr><td>데이터 처리 (Data)</td><td>형식 배열 (Typed Array), 텍스트 디코더 (TextDecoder)</td></tr>
+      <tr><td>파일 저장 (Save)</td><td>블롭 (Blob)과 다운로드 링크로 TXT 저장</td></tr>
+      <tr><td>외부 라이브러리</td><td>사용하지 않음 (단일 HTML 파일, 오프라인 동작)</td></tr>
+    </table>
+
+    <h3>크레딧 (Credit)</h3>
+    <div class="acredit">개발: JeongWhan Lee · KKU-BME · 2026-11</div>
+    <div>STM32 시리얼 데이터 뷰어 개발 과정에서 연결 상태를 확인하기 위한 최소 테스트 페이지입니다.</div>
+
+    <h3>사용 환경 (Requirements)</h3>
+    <div>Chrome 또는 Edge(Chromium 계열) 데스크톱 최신 버전에서 시리얼 연결이 가능합니다. 외부 서버로 데이터를 전송하지 않으며, 모든 처리는 이 컴퓨터 안에서만 이루어집니다.</div>
+
+    <div class="abtns"><button id="aboutClose">닫기 (Esc)</button></div>
+  </div>
+</div>
+
+<script>
+// About 안내 창: 버튼, 닫기 버튼, 바깥 영역 클릭, Esc 키로 열고 닫는다.
+(function () {
+  const ov = document.getElementById("aboutOv");
+  const open = () => { ov.hidden = false; document.getElementById("aboutClose").focus(); };
+  const close = () => { ov.hidden = true; };
+  document.getElementById("btnAbout").addEventListener("click", open);
+  document.getElementById("aboutClose").addEventListener("click", close);
+  ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !ov.hidden) close(); });
+})();
+</script>
+</body>
+</html>

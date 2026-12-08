@@ -79,6 +79,8 @@ gcc -std=c99 -Wall -Wextra -Wpedantic -fsanitize=address,undefined \
 | Log line | any other ASCII line | `boot ok` |
 | Binary packet | `A5 5A`, VER, TYPE, LEN, BODY, CRC-16/CCITT-FALSE | stream (`0x01`) or frame (`0x02`) |
 
+The header lines are optional: plain comma-separated numbers, one line per sample, are displayed too (channels `CH1`, `CH2`, ...; fs from the manual field of the toolbar). See section 3.5 of the user guide.
+
 At 115200 baud a UART carries about 11.5 kB/s, so 3 channels at 500 Hz in text (about 65 % load) is near the practical limit; use binary packets or a higher baud rate for more. See section 4 of the user guide.
 
 ## Documentation

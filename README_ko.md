@@ -79,6 +79,8 @@ gcc -std=c99 -Wall -Wextra -Wpedantic -fsanitize=address,undefined \
 | 로그 줄 | 그 밖의 ASCII 줄 | `boot ok` |
 | 바이너리 패킷 | `A5 5A`, VER, TYPE, LEN, BODY, CRC-16/CCITT-FALSE | 스트림(`0x01`) 또는 프레임(`0x02`) |
 
+헤더 줄은 생략해도 된다. 쉼표로 구분한 숫자만 샘플마다 한 줄씩 보내도 표시된다(채널 이름은 `CH1`, `CH2`, ..., fs는 툴바의 수동 입력값). 사용설명서 3.5절을 본다.
+
 115200 baud의 UART는 약 11.5 kB/s를 전송하므로, 텍스트 3채널 500 Hz(사용률 약 65 %)가 실용적인 한계에 가깝다. 더 많은 데이터는 바이너리 패킷이나 더 높은 보레이트를 쓴다. 사용설명서 4절을 본다.
 
 ## 문서

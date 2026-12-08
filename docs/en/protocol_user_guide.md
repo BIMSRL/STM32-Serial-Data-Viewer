@@ -134,6 +134,29 @@ The viewer decides the kind of a line from its first character. A line ends with
 - A negative number that becomes zero after rounding is written as `0.00`, not `-0.00`.
 - A 32-bit `float` has about 7 significant digits, so asking for many decimals on a value with a large integer part gives digits that carry no meaning.
 
+### 3.5 Sending numbers only (no header)
+
+The header lines `#names` and `#fs` are optional. A firmware that sends nothing but comma-separated numbers, one line per sample, is also displayed. This is useful for a quick test with a plain `printf`.
+
+```c
+printf("%d,%d,%d\r\n", ecg, ppg, acc);   /* no #names, no #fs */
+```
+
+**Table 4A.** Behavior without a header
+
+| Item | Behavior |
+|---|---|
+| Number of channels | Decided by the number of values in a line. It is fixed when three consecutive lines have the same count. |
+| Channel names | `CH1`, `CH2`, `CH3`, ... are assigned automatically. |
+| Sampling rate (fs) | The **manual value** of the "Sampling rate (fs)" field of the toolbar is used (default 500 Hz). |
+| Time axis | Computed from the sample order and fs, not from the arrival time of the lines. |
+
+> Set the manual fs to the real sending rate. If the device sends at 250 Hz and the field says 500 Hz, the frequencies on the screen are read twice too high. The limit of 1-1000 Hz also applies to the manual value.
+>
+> Always send the same number of values per line. If the count changes, the viewer waits for three consecutive lines with the new count and resets the channel setting. A line must start with a digit, `+`, `-` or `.`, otherwise it is treated as a log line. To show channel names, send `#names,...` and `#fs,value` once at the start.
+>
+> Sending real numbers with `printf("%f")` may not work when floating-point output is disabled in the newlib-nano configuration. Convert them to integers (for example milli-units) or use `vp_text_sample_f32`.
+
 ## 4. Bandwidth Calculation
 
 A UART sends one byte as 10 bits (1 start + 8 data + 1 stop), so the number of bytes per second is 1/10 of the baud rate. For stable operation, design the load to be at most 50 %.

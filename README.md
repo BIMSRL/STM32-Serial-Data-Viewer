@@ -91,7 +91,6 @@ At 115200 baud a UART carries about 11.5 kB/s, so 3 channels at 500 Hz in text (
 
 ## Known limitations
 
-- No test on a real STM32 board yet; the maximum baud rate of the ST-LINK virtual COM port must be checked in the lab.
 - Whether Web Serial works on a page opened from `file://` must be checked on the target PC; otherwise serve the page from `localhost` or over HTTPS.
 - Frame (spectrum) packets are received, validated and counted, but not displayed yet.
 - Lost binary packets are counted but not filled in the time axis; only the first SRC is displayed.

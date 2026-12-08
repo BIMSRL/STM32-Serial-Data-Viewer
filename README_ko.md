@@ -91,7 +91,6 @@ gcc -std=c99 -Wall -Wextra -Wpedantic -fsanitize=address,undefined \
 
 ## 알려진 한계
 
-- 실제 STM32 보드 시험을 아직 하지 못하였다. ST-LINK 가상 COM 포트의 최대 보레이트는 실습실에서 확인해야 한다.
 - `file://`로 연 페이지에서 Web Serial이 동작하는지는 사용할 PC에서 확인해야 한다. 동작하지 않으면 `localhost` 또는 HTTPS로 제공한다.
 - 프레임(스펙트럼) 패킷은 수신, 검사, 계수까지만 하고 화면에는 표시하지 않는다.
 - 누락된 바이너리 패킷은 세기만 하고 시간축을 메우지 않으며, 처음 SRC만 표시한다.

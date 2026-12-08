@@ -179,7 +179,7 @@ Design decisions:
 
 Test results:
 
-- No warnings with `gcc -std=c99 -Wall -Wextra -Wpedantic -Wconversion` and the address/undefined-behavior sanitizers; 56 self-tests pass.
+- No warnings with `gcc -std=c99 -Wall -Wextra -Wpedantic -Wconversion` and the address/undefined-behavior sanitizers; 61 self-tests pass.
 - CRC-16/CCITT-FALSE check value `"123456789"` -> 0x29B1.
 - Length, CRC and field values of packets verified independently with Python agree.
 - Text, stream and frame data produced by the C code were fed to the viewer v11 parser; values, fs and channel names agree.

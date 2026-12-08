@@ -4,13 +4,13 @@
 
 A single-file, no-install **web viewer** that plots signals sent by an STM32 microcontroller over a serial (UART) link, together with a small **C library** (`viewer_proto`) that formats the data on the firmware side. It was developed for the course *Biomedical Engineering Capstone Design and Practice* (STM32, VS Code based education) at KKU-BME.
 
-- **Viewer:** one HTML file, plain JavaScript, no external libraries, works offline. Uses the Web Serial API (desktop Chrome or Edge). Korean/English UI toggle.
+- **Viewer:** one HTML file, plain JavaScript, no external libraries, works offline. Uses the Web Serial API (desktop Chrome or Edge). Korean/English UI toggle. Strip panels (roll and sweep), frame view panel, per-channel scale/offset/unit, ADC-code-to-voltage conversion, CSV recording (raw or converted values), serial port display and a command box to send text to the board.
 - **Firmware library:** standard C99 core (hardware independent, testable on a PC) plus an STM32 HAL UART layer (DMA or blocking).
 - **Protocol:** human-readable text lines, or compact binary packets with CRC-16 and loss counting. Both can be mixed on one connection.
 
 ![Serial Data Viewer showing simulated ECG, PPG and acceleration signals in Roll and Sweep strip panels](images/viewer_en.png)
 
-*Viewer M2 v12 running the built-in ECG / PPG / Accel simulator: a Roll panel with one lane per channel (top) and a Sweep panel with all channels overlaid (bottom).*
+*Viewer M2 v15 running the built-in ECG / PPG / Accel simulator: a Roll panel with one lane per channel (top) and a Sweep panel with all channels overlaid (bottom).*
 
 > **Status.** Verified with the built-in simulator, a mock serial port, packets generated on a PC and a real STM32 board. Since viewer v15, frames (time waveforms and spectra) are drawn in the frame view panel. See [`docs/en/revision_history.md`](docs/en/revision_history.md).
 

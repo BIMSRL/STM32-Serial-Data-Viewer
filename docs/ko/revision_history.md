@@ -178,7 +178,7 @@ ECG, PPG는 심박 시각 $t_k$ 를 중심으로 한 가우시안의 합으로 �
 
 시험 결과는 다음과 같다.
 
-- `gcc -std=c99 -Wall -Wextra -Wpedantic -Wconversion` 과 주소·미정의동작 검사(sanitizer)에서 경고 없음, 자체 시험 56개 통과
+- `gcc -std=c99 -Wall -Wextra -Wpedantic -Wconversion` 과 주소·미정의동작 검사(sanitizer)에서 경고 없음, 자체 시험 61개 통과
 - CRC-16/CCITT-FALSE 검사값 `"123456789"` → 0x29B1
 - Python으로 독립 검증한 패킷의 길이, CRC, 필드 값 일치
 - C가 만든 텍스트, 스트림, 프레임을 뷰어 v11 파서에 넣어 값, fs, 채널 이름이 일치함을 확인

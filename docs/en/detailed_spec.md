@@ -13,7 +13,7 @@ version: v0
 - Status: draft. Items marked **[to be confirmed]** will be revised after pilot verification or an instructor decision.
 - Korean original: [`../ko/detailed_spec.md`](../ko/detailed_spec.md)
 
-> **Note on the implementation status.** This is the original design document (v0). The implemented viewer follows it with some differences (for example, the frame panel and file replay are not implemented yet, and the screen text is bilingual Korean/English). See [`revision_history.md`](revision_history.md) for what has actually been implemented.
+> **Note on the implementation status.** This is the original design document (v0). The implemented viewer follows it with some differences (for example, the frame panel is implemented in a basic form that draws only the latest frame, without persistence, averaging, peak marks or cursors, file replay is not implemented yet, and the screen text is bilingual Korean/English). See [`revision_history.md`](revision_history.md) for what has actually been implemented.
 
 [TOC]
 

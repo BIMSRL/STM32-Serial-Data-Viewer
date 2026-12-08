@@ -10,7 +10,7 @@ STM32 마이크로컨트롤러가 시리얼(UART)로 보내는 신호를 그래�
 
 ![ECG, PPG, 가속도 모의 신호를 롤과 스윕 스트립 패널로 표시하는 시리얼 데이터 뷰어](images/viewer_ko.png)
 
-*뷰어 M2 v13에서 내장 ECG / PPG / 가속도 시뮬레이터를 실행한 화면이다. 위는 채널별 개별 창의 롤(Roll) 패널, 아래는 한 창에 겹친 스윕(Sweep) 패널이다.*
+*뷰어 M2 v14에서 내장 ECG / PPG / 가속도 시뮬레이터를 실행한 화면이다. 위는 채널별 개별 창의 롤(Roll) 패널, 아래는 한 창에 겹친 스윕(Sweep) 패널이다.*
 
 > **상태.** 내장 시뮬레이터, 모의 시리얼 포트, PC에서 만든 패킷, 실제 STM32 보드로 검증하였다. 뷰어의 프레임(스펙트럼) 화면 표시는 아직 구현되지 않았다. 자세한 내용은 [`docs/ko/revision_history.md`](docs/ko/revision_history.md)를 본다.
 
@@ -19,7 +19,7 @@ STM32 마이크로컨트롤러가 시리얼(UART)로 보내는 신호를 그래�
 ```text
 .
 ├── viewer/
-│   ├── serial_data_viewer_M2_v13.html      # 뷰어 (시뮬레이터, 텍스트 + 바이너리 파서)
+│   ├── serial_data_viewer_M2_v14.html      # 뷰어 (시뮬레이터, 텍스트 + 바이너리 파서)
 │   └── serial_connection_test_v06.html     # 최소 Web Serial 연결 시험 페이지
 ├── firmware/
 │   ├── viewer_proto/                       # C 라이브러리, 영문 주석
@@ -34,7 +34,7 @@ STM32 마이크로컨트롤러가 시리얼(UART)로 보내는 신호를 그래�
 
 ### 1. 하드웨어 없이 뷰어 써 보기
 
-1. 최신 브라우저에서 `viewer/serial_data_viewer_M2_v13.html`을 연다.
+1. 최신 브라우저에서 `viewer/serial_data_viewer_M2_v14.html`을 연다.
 2. 내장 시뮬레이터(정현파 + 잡음 또는 ECG/PPG 유사 파형)를 시작하고 스트립 차트를 확인한다.
 3. 화면 구석의 **EN/KO** 버튼으로 언어를 바꾼다. 주소 뒤에 `?lang=en` 또는 `?lang=ko`를 붙여 지정할 수도 있다.
 

@@ -1,25 +1,38 @@
 <!DOCTYPE html>
 <!--
-  @file    serial_data_viewer_M2_v13.html
+  @file    serial_data_viewer_M2_v14.html
   @brief   STM32 시리얼 데이터 뷰어(Serial Data Viewer): 텍스트/바이너리 파서, 스트립 패널, 기록
   @author  JeongWhan Lee (KKU-BME)
-  @version M2 v13  (2026-12)
+  @version M2 v14  (2026-12)
 -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>STM32 시리얼 데이터 뷰어 M2 (v13)</title>
+<title>STM32 시리얼 데이터 뷰어 M2 (v14)</title>
 <style>
   /* 흰 배경, 절제된 색상 */
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body { margin: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-size: 13px; color: #222; background: #fff; display: flex; flex-direction: column; }
-  header#bar { position: sticky; top: 0; z-index: 5; background: #f6f7f9; border-bottom: 1px solid #c8ccd2; padding: 6px 12px; }
+  header#bar { position: sticky; top: 0; z-index: 5; background: #f1f3f6; border-bottom: 1px solid #c8ccd2; padding: 6px 12px 7px; }
   .titleline { font-weight: bold; font-size: 22px; letter-spacing: -0.3px; margin: 2px 0 6px; }
   .titleline small { font-weight: normal; font-size: 12.5px; color: #666; margin-left: 12px; letter-spacing: 0; }
   .grp { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 0; margin-right: 10px; border-right: 1px solid #d5d8dd; flex-wrap: wrap; }
   .grp:last-child { border-right: none; }
+  /* 도구 모음: 기능별 카드 */
+  .titlerow { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .titlerow .titleline { margin: 0 0 6px; }
+  .tools { display: flex; gap: 6px; padding-top: 2px; }
+  .cards { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: stretch; }
+  .card { border: 1px solid #d5d8dd; border-radius: 5px; background: #fff; padding: 3px 9px 6px; display: flex; flex-direction: column; gap: 4px; }
+  .card .ct { font-weight: bold; font-size: 12px; color: #3d4a5c; border-bottom: 1px solid #eceef2; padding: 1px 0 2px; }
+  .crow { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; min-height: 24px; }
+  .crow label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .crow .rl { color: #555; font-weight: bold; font-size: 12px; }
+  input.cmd { width: 230px; padding: 2px 5px; font-family: Consolas, "Courier New", monospace; }
+  .pinfo { color: #888; font-size: 12px; }
+  .pinfo.on { color: #2e7d32; font-weight: bold; }
   .grp .gl { color: #555; font-weight: bold; }
   button, select, input { font: inherit; font-size: 12.5px; }
   button { padding: 3px 10px; border: 1px solid #8a8f98; background: #fff; border-radius: 3px; cursor: pointer; }
@@ -116,68 +129,91 @@
 <body>
 
 <header id="bar">
-  <button id="btnAbout" style="position:absolute;right:12px;top:8px">About</button>
-  <button id="btnLang" style="position:absolute;right:72px;top:8px" title="Switch to English (영어로 전환)">English</button>
-  <div class="titleline">STM32 시리얼 데이터 뷰어 <small>M2 · v13 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)</small></div>
+  <div class="titlerow">
+    <div class="titleline">STM32 시리얼 데이터 뷰어 <small>M2 · v14 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)</small></div>
+    <div class="tools">
+      <button id="btnLang" title="Switch to English (영어로 전환)">English</button>
+      <button id="btnAbout">About</button>
+    </div>
+  </div>
 
-  <span class="grp">
-    <span class="gl">시뮬레이터(Simulator)</span>
-    <select id="simPreset">
-      <option value="sine">정현파 + 잡음 (Sine + Noise)</option>
-      <option value="bio">ECG · PPG · 가속도 (ECG/PPG/Accel)</option>
-    </select>
-    <label>f <input type="number" id="simF" value="5" min="0.1" max="2000" step="0.5"> Hz</label>
-    <label>fs <input type="number" id="simFs" value="500" min="20" max="1000" step="10"> Hz</label>
-    <label>잡음 <input type="number" id="simNoise" value="0.3" min="0" max="3" step="0.1"></label>
-    <label><input type="checkbox" id="simInject"> 오류 줄 삽입</label>
-    <button id="btnSim">시뮬레이터 시작</button>
-  </span>
+  <div class="cards">
+    <div class="card">
+      <div class="ct">시뮬레이터(Simulator)</div>
+      <div class="crow">
+        <select id="simPreset">
+          <option value="sine">정현파 + 잡음 (Sine + Noise)</option>
+          <option value="bio">ECG · PPG · 가속도 (ECG/PPG/Accel)</option>
+        </select>
+        <label>f <input type="number" id="simF" value="5" min="0.1" max="2000" step="0.5"> Hz</label>
+        <label>fs <input type="number" id="simFs" value="500" min="20" max="1000" step="10"> Hz</label>
+        <label>잡음 <input type="number" id="simNoise" value="0.3" min="0" max="3" step="0.1"></label>
+        <label><input type="checkbox" id="simInject"> 오류 줄 삽입</label>
+        <button id="btnSim">시뮬레이터 시작</button>
+      </div>
+      <div class="crow">
+        <span class="rl">표본화율(fs)</span>
+        <label>수동 <input type="number" id="fsManual" class="wide" value="500" min="1" max="1000" step="10"> Hz</label>
+        <span id="fsOrigin" style="color:#666"></span>
+      </div>
+    </div>
 
-  <span class="grp">
-    <span class="gl">시리얼(Web Serial)</span>
-    <select id="baud">
-      <option>9600</option><option>38400</option><option>57600</option>
-      <option selected>115200</option><option>230400</option><option>460800</option><option>921600</option>
-    </select>
-    <button id="btnSerial">연결</button>
-  </span>
+    <div class="card">
+      <div class="ct">시리얼(Web Serial)</div>
+      <div class="crow">
+        <select id="baud">
+          <option>9600</option><option>38400</option><option>57600</option>
+          <option selected>115200</option><option>230400</option><option>460800</option><option>921600</option>
+        </select>
+        <button id="btnSerial">연결</button>
+        <span id="portInfo" class="pinfo"></span>
+      </div>
+      <div class="crow">
+        <span class="rl">명령(Command)</span>
+        <input type="text" id="cmdText" class="cmd" autocomplete="off" spellcheck="false" placeholder="명령을 입력하고 Enter (연결 후 사용)" disabled>
+        <select id="cmdEol" title="전송할 때 문자열 뒤에 붙이는 줄 끝 문자"><option value="lf" selected>LF (\n)</option><option value="crlf">CR+LF (\r\n)</option><option value="cr">CR (\r)</option><option value="none">줄 끝 없음</option></select>
+        <button id="btnCmd" disabled>전송</button>
+      </div>
+    </div>
 
-  <span class="grp">
-    <span class="gl">표시(Display)</span>
-    <button id="btnPause">일시정지</button>
-    <button id="btnClear">데이터 지우기</button>
-    <button id="btnAddPanel">패널 추가</button>
-  </span>
+    <div class="card">
+      <div class="ct">표시(Display)</div>
+      <div class="crow">
+        <button id="btnPause">일시정지</button>
+        <button id="btnClear">데이터 지우기</button>
+        <button id="btnAddPanel">패널 추가</button>
+        <button id="btnSelfTest">자체 시험(Self-test)</button>
+      </div>
+    </div>
 
-  <span class="grp" id="adcGrp">
-    <span class="gl">ADC→전압 변환(ADC to Voltage)</span>
-    <label title="ADC 분해능(bit). 최댓값 코드는 2^N − 1 입니다.">분해능 <select id="adcBits"><option>8</option><option>10</option><option selected>12</option><option>14</option><option>16</option><option>24</option></select> bit</label>
-    <label title="ADC 기준 전압(Vref, 보드의 VDDA). 입력 전압의 상한입니다.">Vref <input type="number" id="adcVref" class="wide" value="3.3" min="0.1" max="100" step="0.1"> V</label>
-    <label title="ADC 앞단의 증폭기 이득. 센서 쪽 전압으로 환산하려면 입력합니다. 증폭기가 없으면 1입니다.">이득 <input type="number" id="adcGain" value="1" min="0.001" max="100000" step="any"></label>
-    <label title="변환 후 표시 단위">단위 <select id="adcUnit"><option value="V" selected>V</option><option value="mV">mV</option></select></label>
-    <button id="btnAdcApply" title="모든 패널의 모든 채널에 배율, 오프셋, 단위를 한 번에 설정합니다">변환 적용</button>
-    <button id="btnAdcReset" title="배율 1, 오프셋 0, 단위 LSB로 되돌립니다">LSB로 복귀</button>
-    <span id="adcInfo" style="color:#666"></span>
-  </span>
+    <div class="card" id="adcGrp">
+      <div class="ct">ADC→전압 변환(ADC to Voltage)</div>
+      <div class="crow">
+        <label title="ADC 분해능(bit). 최댓값 코드는 2^N − 1 입니다.">분해능 <select id="adcBits"><option>8</option><option>10</option><option selected>12</option><option>14</option><option>16</option><option>24</option></select> bit</label>
+        <label title="ADC 기준 전압(Vref, 보드의 VDDA). 입력 전압의 상한입니다.">Vref <input type="number" id="adcVref" class="wide" value="3.3" min="0.1" max="100" step="0.1"> V</label>
+        <label title="ADC 앞단의 증폭기 이득. 센서 쪽 전압으로 환산하려면 입력합니다. 증폭기가 없으면 1입니다.">이득 <input type="number" id="adcGain" value="1" min="0.001" max="100000" step="any"></label>
+        <label title="변환 후 표시 단위">단위 <select id="adcUnit"><option value="V" selected>V</option><option value="mV">mV</option></select></label>
+      </div>
+      <div class="crow">
+        <button id="btnAdcApply" title="모든 패널의 모든 채널에 배율, 오프셋, 단위를 한 번에 설정합니다">변환 적용</button>
+        <button id="btnAdcReset" title="배율 1, 오프셋 0, 단위 LSB로 되돌립니다">LSB로 복귀</button>
+        <span id="adcInfo" style="color:#666"></span>
+      </div>
+    </div>
 
-  <span class="grp">
-    <span class="gl">기록(Record)</span>
-    <button id="btnRec">기록 시작</button>
-    <label title="CSV에 기록할 값: 원시 ADC 코드(LSB) 또는 변환된 전압">저장 값 <select id="recVal"><option value="raw">원시값(LSB)</option><option value="conv" disabled>변환값(전압)</option></select></label>
-    <button id="btnRecSave" disabled>기록 저장(CSV)</button>
-    <span id="recInfo" style="color:#666"></span>
-    <span id="recCap" title="기록 한도는 저장하는 값의 개수(채널 수 x 표본화율 x 시간)로 정해집니다."></span>
-  </span>
-
-  <span class="grp">
-    <span class="gl">표본화율(fs)</span>
-    <label>수동 <input type="number" id="fsManual" class="wide" value="500" min="1" max="1000" step="10"> Hz</label>
-    <span id="fsOrigin" style="color:#666"></span>
-  </span>
-
-  <span class="grp">
-    <button id="btnSelfTest">자체 시험(Self-test)</button>
-  </span>
+    <div class="card">
+      <div class="ct">기록(Record)</div>
+      <div class="crow">
+        <button id="btnRec">기록 시작</button>
+        <label title="CSV에 기록할 값: 원시 ADC 코드(LSB) 또는 변환된 전압">저장 값 <select id="recVal"><option value="raw">원시값(LSB)</option><option value="conv" disabled>변환값(전압)</option></select></label>
+        <button id="btnRecSave" disabled>기록 저장(CSV)</button>
+      </div>
+      <div class="crow">
+        <span id="recInfo" style="color:#666"></span>
+        <span id="recCap" title="기록 한도는 저장하는 값의 개수(채널 수 x 표본화율 x 시간)로 정해집니다."></span>
+      </div>
+    </div>
+  </div>
   <div id="review">
     <span class="gl">지난 구간 보기(Review)</span>
     <button id="rvPage1" title="한 화면 길이만큼 과거로 이동합니다">◀ 한 화면</button>
@@ -241,12 +277,12 @@
 </footer>
 
 <footer id="credit">
-  STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v13 · 개발: JeongWhan Lee · KKU-BME · 2026-11
+  STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v14 · 개발: JeongWhan Lee · KKU-BME · 2026-11
 </footer>
 
 <script>
 /**
- * @file    serial_data_viewer_M2_v13.html
+ * @file    serial_data_viewer_M2_v14.html
  * @brief   STM32 시리얼 데이터 뷰어(Serial Data Viewer): 텍스트/바이너리 파서, 스트립 패널, 기록 (스크립트)
  * @author  JeongWhan Lee (KKU-BME)
  */
@@ -378,7 +414,7 @@ const I18N_EN = {
  "이 브라우저에는 Web Serial이 없습니다. 시뮬레이터는 사용할 수 있습니다. 시리얼 연결은 Chrome 또는 Edge 데스크톱이 필요합니다.": "Web Serial is not available in this browser. The simulator still works. Serial connection requires desktop Chrome or Edge.",
  "M2 뷰어 준비 완료. [시뮬레이터 시작]을 눌러 보십시오.": "M2 viewer ready. Press [Start simulator].",
  "STM32 시리얼 데이터 뷰어": "STM32 Serial Data Viewer",
- "M2 · v13 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)": "M2 · v13 · Simulator + text/binary parser + strip panels",
+ "M2 · v14 · 시뮬레이터 + 텍스트/바이너리 파서(Parser) + 스트림 패널(Strip panel)": "M2 · v14 · Simulator + text/binary parser + strip panels",
  "시뮬레이터(Simulator)": "Simulator",
  "정현파 + 잡음 (Sine + Noise)": "Sine + Noise",
  "ECG · PPG · 가속도 (ECG/PPG/Accel)": "ECG / PPG / Accel",
@@ -389,6 +425,21 @@ const I18N_EN = {
  "데이터 지우기": "Clear data",
  "패널 추가": "Add panel",
  "기록(Record)": "Record",
+ "명령(Command)": "Command",
+ "명령을 입력하고 Enter (연결 후 사용)": "Type a command and press Enter (after connecting)",
+ "전송할 때 문자열 뒤에 붙이는 줄 끝 문자": "Line-end character appended to the text when sending",
+ "줄 끝 없음": "No line end",
+ "전송": "Send",
+ "미연결": "Not connected",
+ "연결됨": "Connected",
+ "시리얼 포트": "Serial port",
+ "Web Serial은 운영체제의 포트 이름(COM3 등)을 제공하지 않아 USB 식별자(VID:PID)로 표시합니다.": "Web Serial does not provide the operating-system port name (such as COM3), so the USB identifier (VID:PID) is shown.",
+ "명령 전송: 시리얼이 연결되어 있지 않습니다.": "Send command: serial is not connected.",
+ "명령 전송 오류: ": "Command send error: ",
+ "시리얼 장치가 분리되었거나 수신이 끝났습니다.": "The serial device was unplugged or reception ended.",
+ "시리얼 장치가 분리되었습니다.": "The serial device was unplugged.",
+ "T26 명령 줄 끝 문자(LF, CR+LF, CR, 없음)": "T26 Command line ends (LF, CR+LF, CR, none)",
+ "T27 포트 표시(VID:PID)": "T27 Port label (VID:PID)",
  "ADC→전압 변환(ADC to Voltage)": "ADC to Voltage",
  "ADC 분해능(bit). 최댓값 코드는 2^N − 1 입니다.": "ADC resolution (bits). The largest code is 2^N − 1.",
  "분해능": "Resolution",
@@ -448,7 +499,7 @@ const I18N_EN = {
  "CRC 오류:": "CRC errors:",
  "누락:": "Lost:",
  "화면:": "Display:",
- "STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v13 · 개발: JeongWhan Lee · KKU-BME · 2026-11": "STM32 Serial Data Viewer M2 v13 · Developed by JeongWhan Lee · KKU-BME · 2026-11",
+ "STM32 시리얼 데이터 뷰어 (Serial Data Viewer) M2 v14 · 개발: JeongWhan Lee · KKU-BME · 2026-11": "STM32 Serial Data Viewer M2 v14 · Developed by JeongWhan Lee · KKU-BME · 2026-11",
  "모드": "Mode",
  "스크롤(Roll)": "Roll",
  "스윕(Sweep)": "Sweep",
@@ -511,7 +562,7 @@ function i18nTree(root) {
 function setLang(l, persist) {
   LANG = l;
   document.documentElement.dataset.lang = l; document.documentElement.lang = l;
-  document.title = l === "en" ? "STM32 Serial Data Viewer M2 (v13)" : "STM32 시리얼 데이터 뷰어 M2 (v13)";
+  document.title = l === "en" ? "STM32 Serial Data Viewer M2 (v14)" : "STM32 시리얼 데이터 뷰어 M2 (v14)";
   i18nTree(document.body);
   const b = document.getElementById("btnLang");
   if (b) { b.textContent = l === "en" ? "한국어" : "English"; b.title = l === "en" ? "Switch to Korean" : "Switch to English (영어로 전환)"; }
@@ -1416,10 +1467,22 @@ class StripPanel {
 /* =====================================================================
  * 5. 응용 프로그램 (App): 입력 연결, 패널 관리, 상태 표시줄
  * ===================================================================== */
-const VERSION_TAG = "M2 v13";
+const VERSION_TAG = "M2 v14";
 
 /* ADC 코드 → 전압 배율. 마지막 코드(2^N − 1)가 Vref/이득이 되도록 정한다. (ST LL 매크로 __LL_ADC_CALC_DATA_TO_VOLTAGE와 같은 관례)
  * 표시값 = 코드 × 배율. 단위가 mV이면 1000배 한다. */
+/* 시리얼 포트 표시: Web Serial은 운영체제의 포트 이름(COM3 등)을 알려 주지 않으므로 USB 식별자(VID:PID)로 표시한다. */
+const USB_VENDORS = { 0x0483: "STMicroelectronics", 0x0403: "FTDI", 0x10C4: "Silicon Labs CP210x", 0x1A86: "WCH CH340/CH341", 0x2341: "Arduino", 0x067B: "Prolific", 0x2E8A: "Raspberry Pi", 0x303A: "Espressif" };
+function portLabel(info) {
+  if (!info || info.usbVendorId === undefined) return "";
+  const h = (n) => n.toString(16).toUpperCase().padStart(4, "0");
+  return "USB " + h(info.usbVendorId) + ":" + h(info.usbProductId || 0) + (USB_VENDORS[info.usbVendorId] ? " (" + USB_VENDORS[info.usbVendorId] + ")" : "");
+}
+/* 명령 문자열 + 줄 끝 문자 -> 전송 바이트 */
+function encodeCmd(text, eol) {
+  return new TextEncoder().encode(text + ({ none: "", lf: "\n", cr: "\r", crlf: "\r\n" }[eol] || ""));
+}
+
 function adcScaleOf(bits, vref, gain, unit) {
   return vref / (Math.pow(2, bits) - 1) / gain * (unit === "mV" ? 1000 : 1);
 }
@@ -1567,7 +1630,7 @@ const app = {
     $("btnPause").textContent = this.paused ? _T("재개") : _T("일시정지");
     $("btnSim").textContent = this.sim && this.sim.running ? _T("시뮬레이터 정지") : _T("시뮬레이터 시작");
     $("btnSerial").textContent = this.port ? _T("연결 해제") : _T("연결");
-    this.recUI(); this.adcUI();
+    this.recUI(); this.adcUI(); this.portUI();
     this.panels.forEach((p) => { p.rebuildTable(true); p.rebuildSide(true); p.touch(); });
     this.logDirty = true; this.updateStatus(); this.updateReview();
   },
@@ -1720,9 +1783,11 @@ const app = {
     this.stopSim();
     this.resetData();
     this.port = port; this.keepReading = true;
+    this.portInfoObj = (port.getInfo && port.getInfo()) || {};
     this.inputKind = "serial"; this.inputBaud = $("baud").value;
     $("btnSerial").textContent = _T("연결 해제"); $("btnSerial").classList.add("on");
-    this.log(_T("시리얼 연결: ") + $("baud").value + " baud", "ok");
+    this.portUI();
+    this.log(_T("시리얼 연결: ") + (portLabel(this.portInfoObj) || _T("시리얼 포트")) + ", " + $("baud").value + " baud", "ok");
     this.readLoop(port);
   },
   async readLoop(port) {
@@ -1738,6 +1803,7 @@ const app = {
       } catch (e) { this.log(_T("수신 오류: ") + e.message, "err"); }
       finally { reader.releaseLock(); this.reader = null; }
     }
+    if (this.port === port && this.keepReading) { this.log(_T("시리얼 장치가 분리되었거나 수신이 끝났습니다."), "warn"); this.stopSerial(); }
   },
   async stopSerial() {
     if (!this.port) return;
@@ -1747,7 +1813,40 @@ const app = {
     this.port = null;
     this.inputKind = "none";
     $("btnSerial").textContent = _T("연결"); $("btnSerial").classList.remove("on");
+    this.txChain = Promise.resolve(); this.portUI();
     this.log(_T("시리얼 연결 해제"), "info");
+  },
+
+  // 포트 표시와 명령 입력 상태를 갱신한다.
+  portUI() {
+    const el = $("portInfo"), on = !!this.port;
+    if (on) {
+      const lb = portLabel(this.portInfoObj);
+      el.textContent = "● " + _T("연결됨") + " · " + (lb || _T("시리얼 포트")) + " · " + this.inputBaud + " baud";
+      el.title = _T("Web Serial은 운영체제의 포트 이름(COM3 등)을 제공하지 않아 USB 식별자(VID:PID)로 표시합니다.");
+    } else { el.textContent = _T("미연결"); el.title = ""; }
+    el.className = "pinfo" + (on ? " on" : "");
+    ["cmdText", "cmdEol", "btnCmd"].forEach((id) => { $(id).disabled = !on; });
+  },
+  cmdHist: [], cmdPos: 0, txChain: Promise.resolve(), txCount: 0,
+  sendCmd() {
+    if (!this.port || !this.port.writable) { this.log(_T("명령 전송: 시리얼이 연결되어 있지 않습니다."), "warn"); return; }
+    const el = $("cmdText"), text = el.value, eol = $("cmdEol").value;
+    if (text === "" && eol === "none") return;
+    const bytes = encodeCmd(text, eol), port = this.port;
+    if (text !== "" && this.cmdHist[this.cmdHist.length - 1] !== text) this.cmdHist.push(text);
+    this.cmdPos = this.cmdHist.length; el.value = "";
+    this.txChain = this.txChain.then(async () => {
+      const w = port.writable.getWriter();
+      try { await w.write(bytes); } finally { w.releaseLock(); }
+      this.txCount += bytes.length;
+      this.log("TX> " + text + (eol === "none" ? "" : " [" + { lf: "LF", cr: "CR", crlf: "CR+LF" }[eol] + "]") + " (" + bytes.length + " B)", "info");
+    }).catch((e) => this.log(_T("명령 전송 오류: ") + e.message, "err"));
+  },
+  cmdKey(e) {
+    if (e.key === "Enter") { e.preventDefault(); this.sendCmd(); }
+    else if (e.key === "ArrowUp" && this.cmdHist.length) { e.preventDefault(); this.cmdPos = Math.max(0, this.cmdPos - 1); $("cmdText").value = this.cmdHist[this.cmdPos]; }
+    else if (e.key === "ArrowDown" && this.cmdHist.length) { e.preventDefault(); this.cmdPos = Math.min(this.cmdHist.length, this.cmdPos + 1); $("cmdText").value = this.cmdPos < this.cmdHist.length ? this.cmdHist[this.cmdPos] : ""; }
   },
 
   openLog() { $("logbox").open = true; },
@@ -1928,6 +2027,10 @@ function runSelfTest() {
     app.adc = { on: true, bits: 10, vref: 5, gain: 1, unit: "mV" }; const d1 = app.defaultCfg();
     app.adc = keep;
     ok(_T("T25 새 채널 기본값: 미적용 LSB, 적용 시 변환 배율"), d0.scale === 1 && d0.unit === "LSB" && d1.unit === "mV" && Math.abs(d1.scale - 5000 / 1023) < 1e-12, JSON.stringify([d0, d1])); }
+  // T26~T27: 명령 인코딩과 포트 표시
+  { const e = (t, k) => Array.from(encodeCmd(t, k)).join(",");
+    ok(_T("T26 명령 줄 끝 문자(LF, CR+LF, CR, 없음)"), e("AB", "lf") === "65,66,10" && e("AB", "crlf") === "65,66,13,10" && e("AB", "cr") === "65,66,13" && e("AB", "none") === "65,66" && e("", "lf") === "10", e("AB", "crlf")); }
+  { ok(_T("T27 포트 표시(VID:PID)"), portLabel({ usbVendorId: 0x0483, usbProductId: 0x374B }) === "USB 0483:374B (STMicroelectronics)" && portLabel({}) === "" && portLabel({ usbVendorId: 0x1234, usbProductId: 0xAB }) === "USB 1234:00AB", portLabel({ usbVendorId: 0x0483, usbProductId: 0x374B })); }
   const pass = results.filter((x) => x.pass).length;
   return { pass, total: results.length, results };
 }
@@ -1945,6 +2048,10 @@ function runSelfTest() {
   $("btnRec").onclick = () => (app.rec.on ? app.stopRec() : app.startRec());
   $("btnRecSave").onclick = () => app.saveRec();
   app.recUI();
+  $("btnCmd").onclick = () => { app.sendCmd(); $("cmdText").focus(); };
+  $("cmdText").onkeydown = (e) => app.cmdKey(e);
+  app.portUI();
+  if ("serial" in navigator) navigator.serial.addEventListener("disconnect", (e) => { if (app.port && e.target === app.port) { app.log(_T("시리얼 장치가 분리되었습니다."), "warn"); app.stopSerial(); } });
   $("btnAdcApply").onclick = () => app.applyAdc();
   $("btnAdcReset").onclick = () => app.resetAdc();
   ["adcBits", "adcVref", "adcGain", "adcUnit"].forEach((id) => { $(id).oninput = () => app.adcUI(); $(id).onchange = () => app.adcUI(); });
@@ -1993,7 +2100,7 @@ function runSelfTest() {
   <div class="aboutCard">
     <div class="atitle" id="aboutTitle">STM32 시리얼 데이터 뷰어</div>
     <div class="l-ko">
-    <div class="aver">Serial Data Viewer · M2 v13 · 시뮬레이터 + 텍스트/바이너리 파서 + 스트림 패널</div>
+    <div class="aver">Serial Data Viewer · M2 v14 · 시뮬레이터 + 텍스트/바이너리 파서 + 스트림 패널</div>
 
     <h3>개발 언어와 기술 (Languages &amp; Technologies)</h3>
     <table>
@@ -2044,7 +2151,7 @@ AX&nbsp; = 38.4·sin(2π·1.7·<i>t</i>)·(0.5 + 0.5·sin(2π·0.1·<i>t</i>)) +
 
     </div>
     <div class="l-en">
-    <div class="aver">Serial Data Viewer · M2 v13 · Simulator + text/binary parser + strip panels</div>
+    <div class="aver">Serial Data Viewer · M2 v14 · Simulator + text/binary parser + strip panels</div>
 
     <h3>Languages &amp; Technologies</h3>
     <table>

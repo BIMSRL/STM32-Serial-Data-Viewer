@@ -187,6 +187,7 @@ The x values of a frame are computed as $x[i]=X_0+i\cdot DX$. Send $DX=1/F_s$ [s
 | Cursor | x and y values at the mouse position; when two points are selected, $\Delta x$ and $\Delta y$ are shown |
 | Style | White background; characters on the graph (axes, legend, title) in English; units shown |
 | ADC conversion | Resolution, Vref, gain and unit set scale, offset and unit of all channels at once (scale = Vref/(2^N - 1)/G); raw values are shown in LSB |
+| Serial command | Text input (Enter or Send) with selectable line end; the connected USB port (VID:PID) is displayed |
 
 ### 5.3 Stream mode (Strip)
 

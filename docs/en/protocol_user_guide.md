@@ -83,7 +83,7 @@ void app_loop(int16_t ecg, int16_t ppg, int16_t acc)
 
 ### 2.4 Connect the viewer
 
-1. Connect the board to the PC and open viewer M2 (`viewer/serial_data_viewer_M2_v13.html`) in Chrome or Edge.
+1. Connect the board to the PC and open viewer M2 (`viewer/serial_data_viewer_M2_v14.html`) in Chrome or Edge.
 2. Choose the ST-LINK port with the connect button and set the baud rate to the same value as in the firmware.
 3. If the channel names (ECG, PPG, ACC) and fs (500 Hz) appear automatically, the link works.
 
@@ -183,6 +183,24 @@ For 12 bits and 3.3 V, 1 LSB is about 0.806 mV. The last code $2^{N}-1$ correspo
 | Converted | Raw x scale computed from the ADC conversion settings at the time of saving; the file name gets the suffix `_V` or `_mV` | `SINE [V]` |
 
 > The converted option is enabled only while a conversion is applied. The scale and offset typed in the channel settings table are for display only and are not applied to the CSV; the CSV uses the ADC conversion settings of the toolbar for all channels.
+
+### 3.7 Port display and sending commands (viewer v14 or later)
+
+After the connection, the toolbar card "Serial (Web Serial)" shows the connected port, for example `Connected · USB 0483:374B (STMicroelectronics) · 115200 baud`. Web Serial does not provide the operating-system port name (such as `COM3` or `/dev/cu.usbmodem...`), so the USB vendor and product identifiers (VID:PID) are shown instead. The known vendor name is added (ST, FTDI, Silicon Labs, WCH, Arduino, and others). If the device is unplugged, the viewer closes the connection by itself and reports it in the log.
+
+The row "Command" sends text to the board. Type the text and press **Enter** or the [Send] button. The input is enabled only while a serial port is connected.
+
+**Table 4C.** Command sending
+
+| Item | Behavior |
+|---|---|
+| Line end | Selectable: LF (`\n`, default), CR+LF (`\r\n`), CR (`\r`), or none. It is appended after the typed text. |
+| Empty line | With a line end selected, pressing Enter sends only the line end. |
+| History | The keys Up and Down recall earlier commands. |
+| Log | Every transmission is logged as `TX> text [LF] (n B)`. A reply or echo from the board arrives through the normal receive path. |
+| Encoding | UTF-8 text. Binary commands are not supported. |
+
+> The firmware needs a UART receive routine (for example, interrupt or DMA reception with a line buffer) to read the command, and it must use the same line end. If the board prints text that is not a number line, it is shown in the log as a log line.
 
 ## 4. Bandwidth Calculation
 
